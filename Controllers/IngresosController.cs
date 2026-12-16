@@ -41,7 +41,7 @@ namespace AgricolaDH_GApp.Controllers
         }
 
         [HttpGet]
-        public IActionResult Index(int closedWeeks = 1)
+        public IActionResult Index(int closedWeeks = 2)
         {
             int idUsuario = Convert.ToInt32(HttpContext.Session.GetInt32("IdUsuario"));
 
@@ -49,8 +49,9 @@ namespace AgricolaDH_GApp.Controllers
             {
                 // Para Recibo: cualquier orden aceptada y no cerrada (ya no depende de factura ni de status exacto).
                 subirFacturaList = _ordenDeCompraService.SelectOrdenDeCompraTableEnProceso(idUsuario, 0),
-                // Cerradas: cierre manual desde Requisiciones (status Cerrado). El parámetro viene del dropdown (1, 2 o 0 = sin filtro).
-                ordenesCerradas = _ordenDeCompraService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Cerrado, idUsuario, closedWeeks)
+                // Cerradas: cierre manual desde Requisiciones (status Cerrado). El parámetro viene del dropdown (1, 2 o 0 = sin filtro)
+                // y se aplica sobre la fecha de aceptación de la orden.
+                ordenesCerradas = _ordenDeCompraService.SelectOrdenesCerradas(idUsuario, closedWeeks)
             };
 
             ViewBag.ClosedWeeks = closedWeeks; // para que el dropdown recuerde el valor

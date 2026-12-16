@@ -26,6 +26,33 @@ namespace AgricolaDH_GApp.Controllers
         private ConstanteService constanteService;
         private Email email;
 
+        private const int DefaultClosedWeeks = 2;
+        private const int DefaultRejectedWeeks = 1;
+        private const string SessionClosedWeeks = "RequisicionClosedWeeks";
+        private const string SessionRejectedWeeks = "RequisicionRejectedWeeks";
+
+        /// <summary>
+        /// Arma el modelo de la bandeja de Requisiciones usando los filtros de semanas
+        /// guardados en sesión (Cerradas por FechaAceptacion, default 2 semanas).
+        /// </summary>
+        private RequisicionesVM BuildIndexModel(int idUsuario)
+        {
+            int? idRol = HttpContext.Session.GetInt32("IdRol");
+            int closedWeeks = HttpContext.Session.GetInt32(SessionClosedWeeks) ?? DefaultClosedWeeks;
+            int rejectedWeeks = HttpContext.Session.GetInt32(SessionRejectedWeeks) ?? DefaultRejectedWeeks;
+
+            return new RequisicionesVM
+            {
+                closedWeeks = closedWeeks,
+                rejectedWeeks = rejectedWeeks,
+                requisicionList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Enviado, idUsuario, 0),
+                requisicionAceptadaList = requisicionService.SelectOrdenDeCompraTableEnProceso(idUsuario, 0),
+                requisicionCerradaList = requisicionService.SelectOrdenesCerradas(idUsuario, closedWeeks),
+                requisicionRechazadaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Rechazado, idUsuario, rejectedWeeks),
+                puedeCerrar = idRol == RolEnumerators.Administrador || idRol == RolEnumerators.Contabilidad
+            };
+        }
+
         public RequisicionController(ILogger<RequisicionController> logger, AppDbContext _ctx, ViewRenderService _renderService, UsuarioService _usuarioService, ProveedorService _proveedorService, AreaService _areaService, CultivoService _cultivoService, RanchoService _ranchoService, EtapaService _etapaService, TemporadaService _temporadaService, ProductoService _productoService, OrdenDeCompraService _requisicionService, ConstanteService _constanteService, Email _email)
 		{
 			_logger = logger;
@@ -45,22 +72,16 @@ namespace AgricolaDH_GApp.Controllers
         }
 
 		[HttpGet]
-		public IActionResult Index(int closedWeeks = 1, int rejectedWeeks = 1)
+		public IActionResult Index(int closedWeeks = DefaultClosedWeeks, int rejectedWeeks = DefaultRejectedWeeks)
 		{
             int idUsuario = Convert.ToInt32(HttpContext.Session.GetInt32("IdUsuario"));
-            int? idRol = HttpContext.Session.GetInt32("IdRol");
 
-            var model = new RequisicionesVM
-            {
-                requisicionList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Enviado, idUsuario, 0),
-                requisicionAceptadaList = requisicionService.SelectOrdenDeCompraTableEnProceso(idUsuario, 0),
-                requisicionCerradaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Cerrado, idUsuario, closedWeeks),
-                requisicionRechazadaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Rechazado, idUsuario, rejectedWeeks),
-                puedeCerrar = idRol == RolEnumerators.Administrador || idRol == RolEnumerators.Contabilidad
-            };
+            // Se recuerdan en sesión para que las acciones POST que re-renderizan
+            // la bandeja respeten el filtro que el usuario tenía seleccionado.
+            HttpContext.Session.SetInt32(SessionClosedWeeks, closedWeeks);
+            HttpContext.Session.SetInt32(SessionRejectedWeeks, rejectedWeeks);
 
-            ViewBag.ClosedWeeks = closedWeeks;
-            ViewBag.RejectedWeeks = rejectedWeeks;
+            var model = BuildIndexModel(idUsuario);
 
             return PartialView("~/Views/Requisicion/Index.cshtml", model);
         }
@@ -187,13 +208,7 @@ namespace AgricolaDH_GApp.Controllers
 				res = -1;
 			}
 
-            model = new RequisicionesVM();
-            model.requisicionList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Enviado, idUsuario);
-            model.requisicionAceptadaList = requisicionService.SelectOrdenDeCompraTableEnProceso(idUsuario, 0);
-            model.requisicionCerradaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Cerrado, idUsuario, 1);
-            model.requisicionRechazadaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Rechazado, idUsuario, 1);
-            ViewBag.ClosedWeeks = 1;
-            ViewBag.RejectedWeeks = 1;
+            model = BuildIndexModel(idUsuario);
 
             return Json(new { res, url = await renderService.RenderViewToStringAsync("~/Views/Requisicion/Index.cshtml", model) });
 
@@ -207,13 +222,7 @@ namespace AgricolaDH_GApp.Controllers
             OrdenDeCompraTable requisicionActual = requisicionService.SelectOrdenDeCompra(model.requisicion.IdOrdenDeCompra);
             if (requisicionActual == null || requisicionActual.IdOrdenDeCompraStatus != OrdenDeCompraStatusEnumerators.Enviado)
             {
-                model = new RequisicionesVM();
-                model.requisicionList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Enviado, idUsuario);
-                model.requisicionAceptadaList = requisicionService.SelectOrdenDeCompraTableEnProceso(idUsuario, 0);
-                model.requisicionCerradaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Cerrado, idUsuario, 1);
-                model.requisicionRechazadaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Rechazado, idUsuario, 1);
-                ViewBag.ClosedWeeks = 1;
-                ViewBag.RejectedWeeks = 1;
+                model = BuildIndexModel(idUsuario);
 
                 return Json(new { res = -1, url = await renderService.RenderViewToStringAsync("~/Views/Requisicion/Index.cshtml", model) });
             }
@@ -245,6 +254,10 @@ namespace AgricolaDH_GApp.Controllers
                     : IdOrdenDeCompraStatus;
 
                 model.requisicion.FechaOrdenDeCompra = DateTime.Now;
+                if (IdOrdenDeCompraStatus == OrdenDeCompraStatusEnumerators.Aceptado)
+                {
+                    model.requisicion.FechaAceptacion = DateTime.Now;
+                }
                 model.requisicion.IdOrdenDeCompraStatus = statusFinal; //Status Change
                 model.requisicion.IdAutorizador = idUsuario;
                 res = requisicionService.UpdateOrdenDeCompra(model.requisicion);
@@ -267,13 +280,7 @@ namespace AgricolaDH_GApp.Controllers
                 res = -1;
             }
 
-            model = new RequisicionesVM();
-            model.requisicionList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Enviado, idUsuario);
-            model.requisicionAceptadaList = requisicionService.SelectOrdenDeCompraTableEnProceso(idUsuario, 0);
-            model.requisicionCerradaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Cerrado, idUsuario, 1);
-            model.requisicionRechazadaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Rechazado, idUsuario, 1);
-            ViewBag.ClosedWeeks = 1;
-            ViewBag.RejectedWeeks = 1;
+            model = BuildIndexModel(idUsuario);
 
             return Json(new { res, url = await renderService.RenderViewToStringAsync("~/Views/Requisicion/Index.cshtml", model) });
 
@@ -311,16 +318,7 @@ namespace AgricolaDH_GApp.Controllers
                 }
             }
 
-            var model = new RequisicionesVM
-            {
-                requisicionList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Enviado, idUsuario, 0),
-                requisicionAceptadaList = requisicionService.SelectOrdenDeCompraTableEnProceso(idUsuario, 0),
-                requisicionCerradaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Cerrado, idUsuario, 1),
-                requisicionRechazadaList = requisicionService.SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Rechazado, idUsuario, 1),
-                puedeCerrar = idRol == RolEnumerators.Administrador || idRol == RolEnumerators.Contabilidad
-            };
-            ViewBag.ClosedWeeks = 1;
-            ViewBag.RejectedWeeks = 1;
+            var model = BuildIndexModel(idUsuario);
 
             return Json(new { res, url = await renderService.RenderViewToStringAsync("~/Views/Requisicion/Index.cshtml", model) });
         }

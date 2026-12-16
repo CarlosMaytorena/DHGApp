@@ -24,6 +24,11 @@ namespace AgricolaDH_GApp.ViewModels
         public bool esAutorizado { get; set; }
         public bool puedeCerrar { get; set; }
 
+        // Filtros de periodo de las bandejas. Van en el modelo (no en ViewBag) porque
+        // las acciones POST re-renderizan con ViewRenderService, que no recibe ViewBag.
+        public int closedWeeks { get; set; } = 2;
+        public int rejectedWeeks { get; set; } = 1;
+
         public RequisicionesVM()
         {
             requisicion = new OrdenDeCompra();

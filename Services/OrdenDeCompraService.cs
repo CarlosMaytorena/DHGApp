@@ -55,6 +55,39 @@ namespace AgricolaDH_GApp.Services.Admin
             return ordenDeCompraList;
         }
 
+        /// <summary>
+        /// Órdenes cerradas para las pestañas "Cerradas" (Requisiciones e Ingresos).
+        /// El límite de semanas se aplica sobre FechaAceptacion (no sobre la fecha de
+        /// creación, que es lo que filtra el SP). Registros previos sin FechaAceptacion
+        /// usan FechaOrdenDeCompra. semanas = 0 => sin filtro.
+        /// </summary>
+        public List<OrdenDeCompraTable> SelectOrdenesCerradas(int IdUsuario, int semanas)
+        {
+            List<OrdenDeCompraTable> cerradas = SelectOrdenDeCompraTableList(OrdenDeCompraStatusEnumerators.Cerrado, IdUsuario, 0);
+
+            if (semanas <= 0 || cerradas.Count == 0)
+            {
+                return cerradas;
+            }
+
+            try
+            {
+                DateTime limite = DateTime.Now.Date.AddDays(-7 * semanas);
+
+                HashSet<int> idsEnRango = context.OrdenesDeCompra
+                    .Where(o => o.IdOrdenDeCompraStatus == OrdenDeCompraStatusEnumerators.Cerrado
+                        && (o.FechaAceptacion ?? o.FechaOrdenDeCompra) >= limite)
+                    .Select(o => o.IdOrdenDeCompra)
+                    .ToHashSet();
+
+                return cerradas.Where(o => idsEnRango.Contains(o.IdOrdenDeCompra)).ToList();
+            }
+            catch
+            {
+                return new List<OrdenDeCompraTable>();
+            }
+        }
+
         public OrdenDeCompraTable SelectOrdenDeCompra(int IdOrdenDeCompra)
         {
             OrdenDeCompraTable ordenDeCompra;

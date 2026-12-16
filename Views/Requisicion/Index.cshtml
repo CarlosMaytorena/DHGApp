@@ -1,7 +1,7 @@
 ﻿@model AgricolaDH_GApp.ViewModels.RequisicionesVM
 @{
-    var cw = (ViewBag.ClosedWeeks as int?) ?? 1;
-    var rw = (ViewBag.RejectedWeeks as int?) ?? 1;
+    var cw = Model.closedWeeks;
+    var rw = Model.rejectedWeeks;
 }
 
 <style>
@@ -179,6 +179,7 @@
                         <!-- Filtro de periodo para cerradas -->
                         <select id="closedWeeksSelect" class="form-control form-control-sm" style="width: 160px;">
                             <option value="1" selected="@(cw == 1 ? "selected" : null)">Última semana</option>
+                            <option value="2" selected="@(cw == 2 ? "selected" : null)">Últimas 2 semanas</option>
                             <option value="4" selected="@(cw == 4 ? "selected" : null)">Último mes</option>
                             <option value="52" selected="@(cw == 52 ? "selected" : null)">Último año</option>
                             <option value="0" selected="@(cw == 0 ? "selected" : null)">Todas</option>
