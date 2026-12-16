@@ -63,6 +63,13 @@ namespace AgricolaDH_GApp.Controllers
                 {
                     Usuario user = usuarioService.UsuarioLogin(model.Username, model.Password);
 
+                    if (user == null || string.IsNullOrEmpty(user.Username))
+                    {
+                        _logger.LogError("UsuarioLogin no devolvió datos para el usuario {Username} aunque la validación de credenciales fue exitosa.", model.Username);
+                        TempData["LoginError"] = "Ocurrió un error al iniciar sesión. Intenta de nuevo.";
+                        return View("Index");
+                    }
+
                     // Crear claims para autenticación
                     var claims = new List<Claim>
             {

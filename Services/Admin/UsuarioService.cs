@@ -51,9 +51,10 @@ namespace AgricolaDH_GApp.Services.Admin
                     new SqlParameter("@Password", password)).ToList().FirstOrDefault();
 
             }
-            catch
+            catch (Exception ex)
             {
-                usuario = new Usuario();
+                _logger.LogError(ex, "Error ejecutando SP_SelectUsuarioLogin para el usuario {Username}", username);
+                usuario = null;
             }
 
             return usuario;
