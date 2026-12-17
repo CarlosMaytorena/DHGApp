@@ -45,15 +45,19 @@ namespace AgricolaDH_GApp.Controllers
 
         // Show the login form (GET)
         [HttpGet]
-        public IActionResult Index()
+        public IActionResult Index(string? ReturnUrl)
         {
+            ViewBag.ReturnUrl = ReturnUrl;
             return View();
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Authenticate(Login model)
+        public IActionResult Authenticate(Login model, string? ReturnUrl)
         {
+            // Conservar la página de origen si el login falla y se vuelve a mostrar el formulario.
+            ViewBag.ReturnUrl = ReturnUrl;
+
             if (ModelState.IsValid)
             {
                 bool isValid = _context.Usuarios
@@ -87,6 +91,13 @@ namespace AgricolaDH_GApp.Controllers
                     HttpContext.Session.SetString("Correo", user.Correo ?? "");
                     HttpContext.Session.SetInt32("IdUsuario", user.IdUsuario);
                     HttpContext.Session.SetInt32("IdRol", user.IdRol);
+
+                    // Si venía de una liga interna (p. ej. el QR de verificación de un comprobante),
+                    // regresar ahí. Solo URLs locales, para no servir de redirector abierto.
+                    if (!string.IsNullOrEmpty(ReturnUrl) && Url.IsLocalUrl(ReturnUrl))
+                    {
+                        return LocalRedirect(ReturnUrl);
+                    }
 
                     // ✅ En lugar de renderizar la vista, redirigimos (PRG pattern)
                     return RedirectToAction("Index", "Home");

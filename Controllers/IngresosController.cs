@@ -4,6 +4,7 @@ using AgricolaDH_GApp.Services;
 using AgricolaDH_GApp.Services.Admin;
 using AgricolaDH_GApp.ViewModels;
 using Microsoft.Ajax.Utilities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 
@@ -19,6 +20,7 @@ namespace AgricolaDH_GApp.Controllers
         private readonly LogsAlmacenService _logsAlmacenService;
         private readonly IngresoService _ingresoService;
         private readonly AppDbContext _context;
+        private readonly ComprobanteFirmaService _firmaService;
 
         public IngresosController(
             ILogger<IngresosController> logger,
@@ -28,7 +30,8 @@ namespace AgricolaDH_GApp.Controllers
             SerialMapService serialMapService,
             LogsAlmacenService logsAlmacenService,
             IngresoService ingresoService,
-            AppDbContext context)
+            AppDbContext context,
+            ComprobanteFirmaService firmaService)
         {
             _logger = logger;
             _ordenDeCompraService = ordenDeCompraService;
@@ -38,6 +41,7 @@ namespace AgricolaDH_GApp.Controllers
             _logsAlmacenService = logsAlmacenService;
             _ingresoService = ingresoService;
             _context = context;
+            _firmaService = firmaService;
         }
 
         [HttpGet]
@@ -90,7 +94,8 @@ namespace AgricolaDH_GApp.Controllers
             {
                 ordenDeCompra = ordenDeCompra,
                 productosOrdenar = productosOrdenar,
-                soloLectura = ordenDeCompra != null && ordenDeCompra.IdOrdenDeCompraStatus == OrdenDeCompraStatusEnumerators.Cerrado
+                soloLectura = ordenDeCompra != null && ordenDeCompra.IdOrdenDeCompraStatus == OrdenDeCompraStatusEnumerators.Cerrado,
+                ingresosRegistrados = _ingresoService.SelectIngresosByOrden(idOrdenDeCompra)
             };
         }
 
@@ -315,6 +320,125 @@ namespace AgricolaDH_GApp.Controllers
                     producto.CantidadCapturada = cantidad;
                 }
             }
+        }
+
+        /// <summary>
+        /// Comprobante imprimible de un ingreso (mismo formato que la impresión de requisición).
+        /// Muestra lo recibido en ese movimiento y el acumulado/pendiente al momento del ingreso.
+        /// </summary>
+        [HttpGet]
+        [Authorize(AuthenticationSchemes = "CookieAuth")]
+        public IActionResult ImprimirIngreso(int idIngreso)
+        {
+            var model = ArmarComprobanteIngreso(idIngreso);
+            if (model == null)
+            {
+                return NotFound();
+            }
+
+            if (model.codigoVerificacion != null)
+            {
+                model.urlVerificacion = Url.Action("VerificarComprobante", "Ingresos",
+                    new { id = idIngreso, c = model.codigoVerificacion }, Request.Scheme);
+            }
+
+            return View("~/Views/Ingresos/IngresoPrint.cshtml", model);
+        }
+
+        /// <summary>
+        /// Verifica un comprobante impreso (desde el QR o capturando folio y código).
+        /// Solo para usuarios de DH&G con sesión iniciada.
+        /// </summary>
+        [HttpGet]
+        [Authorize(AuthenticationSchemes = "CookieAuth")]
+        public IActionResult VerificarComprobante(int? id, string? c)
+        {
+            var vm = new VerificacionComprobanteVM { idIngreso = id, codigo = c };
+
+            if (id == null || string.IsNullOrWhiteSpace(c))
+            {
+                return View("~/Views/Ingresos/VerificarComprobante.cshtml", vm);
+            }
+
+            if (!_firmaService.Disponible)
+            {
+                vm.resultado = "nodisponible";
+                return View("~/Views/Ingresos/VerificarComprobante.cshtml", vm);
+            }
+
+            var comprobante = ArmarComprobanteIngreso(id.Value);
+            if (comprobante == null)
+            {
+                vm.resultado = "noencontrado";
+            }
+            else if (comprobante.ingreso.Cancelado)
+            {
+                // El detalle de un ingreso cancelado se borra, así que su firma ya no se puede
+                // recalcular; basta con avisar que ese movimiento no es vigente.
+                vm.resultado = "cancelado";
+                vm.comprobante = comprobante;
+            }
+            else if (ComprobanteFirmaService.CodigoCoincide(comprobante.codigoVerificacion, c))
+            {
+                vm.resultado = "valido";
+                vm.comprobante = comprobante;
+            }
+            else
+            {
+                vm.resultado = "invalido";
+            }
+
+            return View("~/Views/Ingresos/VerificarComprobante.cshtml", vm);
+        }
+
+        private ComprobanteIngresoVM? ArmarComprobanteIngreso(int idIngreso)
+        {
+            var ingreso = _ingresoService.SelectIngreso(idIngreso);
+            if (ingreso == null)
+            {
+                return null;
+            }
+
+            var model = new ComprobanteIngresoVM
+            {
+                ingreso = ingreso,
+                ordenDeCompra = _ordenDeCompraService.SelectOrdenDeCompra(ingreso.IdOrdenDeCompra) ?? new OrdenDeCompraTable(),
+                recibio = _context.Usuarios
+                    .Where(u => u.IdUsuario == ingreso.IdUsuario)
+                    .Select(u => u.Nombre + " " + u.ApellidoPaterno)
+                    .FirstOrDefault() ?? "",
+                folios = _logsAlmacenService.SelectByIdIngresoDescending(idIngreso)
+                    .OrderBy(l => l.SecuenciaDia)
+                    .Select(l => l.Folio ?? "")
+                    .Where(f => f != "")
+                    .ToList()
+            };
+
+            // Un ingreso cancelado ya no tiene detalle (CancelarIngreso lo borra); la vista
+            // muestra solo el encabezado con la leyenda CANCELADO.
+            if (!ingreso.Cancelado)
+            {
+                var detalleIngreso = _ingresoService.SelectDetalleIngreso(idIngreso);
+                model.codigoVerificacion = _firmaService.CodigoIngreso(ingreso, detalleIngreso);
+
+                var detalle = detalleIngreso
+                    .GroupBy(d => d.IdProductoOrdenar)
+                    .ToDictionary(g => g.Key, g => g.Sum(d => d.CantidadRecibida));
+                var acumulado = _ingresoService.SelectCantidadRecibidaAcumuladaHasta(ingreso.IdOrdenDeCompra, idIngreso);
+
+                model.lineas = _ordenDeCompraService.SelectProductosOrdenarSelected(ingreso.IdOrdenDeCompra)
+                    .Where(p => detalle.ContainsKey(p.IdProductoOrdenar))
+                    .Select(p => new ComprobanteIngresoLinea
+                    {
+                        Producto = p.NombreDropdown,
+                        Ordenado = p.Cantidad,
+                        RecibidoEnEsteIngreso = detalle[p.IdProductoOrdenar],
+                        AcumuladoAlMomento = acumulado.TryGetValue(p.IdProductoOrdenar, out var a) ? a : 0
+                    })
+                    .ToList();
+            }
+
+            return model;
         }
 
         [HttpPost]

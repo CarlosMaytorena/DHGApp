@@ -1,0 +1,218 @@
+@model AgricolaDH_GApp.ViewModels.ComprobanteIngresoVM
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Comprobante de ingreso #@Model.ingreso.IdIngreso</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 30px;
+        }
+        p {
+            margin: 10px 0;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 15px;
+        }
+        table.border td, table.border th {
+            border: 1px solid #999;
+            padding: 6px 10px;
+            text-align: left;
+        }
+        table.border td.num, table.border th.num {
+            text-align: right;
+        }
+        .cancelado {
+            color: #c00;
+            font-weight: bold;
+            font-size: 18px;
+            border: 2px solid #c00;
+            display: inline-block;
+            padding: 4px 12px;
+        }
+        .firmas {
+            margin-top: 70px;
+            width: 100%;
+        }
+        .firmas td {
+            width: 50%;
+            text-align: center;
+            padding: 0 30px;
+        }
+        .firmas .linea {
+            border-top: 1px solid #000;
+            padding-top: 6px;
+        }
+        .toolbar {
+            margin-bottom: 20px;
+        }
+        .encabezado {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 20px;
+        }
+        .verificacion {
+            text-align: center;
+            font-size: 11px;
+            border: 1px solid #999;
+            padding: 8px;
+            min-width: 150px;
+        }
+        .verificacion .codigo {
+            font-family: "Courier New", monospace;
+            font-size: 16px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            margin: 4px 0;
+        }
+        .verificacion svg {
+            width: 120px;
+            height: 120px;
+        }
+        /* Marca de agua: texto diagonal repetido con folio y código. Es un disuasivo visual;
+           la protección real es el código/QR, que se verifica contra el sistema. */
+        .marca-agua {
+            position: fixed;
+            inset: -50%;
+            z-index: -1;
+            transform: rotate(-30deg);
+            color: rgba(0, 0, 0, 0.06);
+            font-size: 22px;
+            font-weight: bold;
+            line-height: 70px;
+            white-space: nowrap;
+            overflow: hidden;
+            pointer-events: none;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        @@media print {
+            .toolbar {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    @{
+        string textoMarca = $"DH&G · INGRESO #{Model.ingreso.IdIngreso} · {(Model.ingreso.Cancelado ? "CANCELADO" : Model.codigoVerificacion ?? "")}     ";
+    }
+    <div class="marca-agua" aria-hidden="true">
+        @for (int fila = 0; fila < 40; fila++)
+        {
+            <div>@string.Concat(Enumerable.Repeat(textoMarca, 12))</div>
+        }
+    </div>
+
+    <div class="toolbar">
+        <button onclick="window.print()">Imprimir</button>
+    </div>
+
+    <div class="encabezado">
+        <div>
+            <p><strong>Comprobante de ingreso #@Model.ingreso.IdIngreso</strong></p>
+            @if (Model.ingreso.Cancelado)
+            {
+                <p class="cancelado">CANCELADO</p>
+            }
+            <p><strong>Fecha de ingreso:</strong> @Model.ingreso.Fecha.ToString("dd/MM/yyyy HH:mm")</p>
+            <p><strong>Recibió:</strong> @Model.recibio</p>
+            @if (Model.folios.Count > 0)
+            {
+                <p><strong>Folio(s) de almacén:</strong> @string.Join(", ", Model.folios)</p>
+            }
+        </div>
+        @if (Model.codigoVerificacion != null)
+        {
+            <div class="verificacion">
+                <div id="qrVerificacion" data-url="@Model.urlVerificacion"></div>
+                <div>Código de verificación</div>
+                <div class="codigo">@Model.codigoVerificacion</div>
+                <div>Escanea o captura folio y código<br />en Ingresos › Verificar comprobante</div>
+            </div>
+        }
+    </div>
+
+    <table class="border">
+        <tr>
+            <td><strong>Orden de compra:</strong> @Model.ordenDeCompra.IdOrdenDeCompra</td>
+            <td><strong>Referencia:</strong> @Model.ordenDeCompra.Referencia</td>
+        </tr>
+        <tr>
+            <td><strong>Proveedor:</strong> @Model.ordenDeCompra.Proveedor</td>
+            <td><strong>Solicitante:</strong> @Model.ordenDeCompra.Solicitante</td>
+        </tr>
+        <tr>
+            <td><strong>Área:</strong> @Model.ordenDeCompra.Area</td>
+            <td><strong>Temporada:</strong> @Model.ordenDeCompra.Temporada</td>
+        </tr>
+        <tr>
+            <td><strong>Cultivo:</strong> @Model.ordenDeCompra.Cultivo</td>
+            <td><strong>Rancho:</strong> @Model.ordenDeCompra.Rancho</td>
+        </tr>
+    </table>
+
+    @if (!Model.ingreso.Cancelado)
+    {
+        <table class="border">
+            <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th class="num">Ordenado</th>
+                    <th class="num">Recibido en este ingreso</th>
+                    <th class="num">Recibido acumulado</th>
+                    <th class="num">Pendiente</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in Model.lineas)
+                {
+                    <tr>
+                        <td>@linea.Producto</td>
+                        <td class="num">@linea.Ordenado</td>
+                        <td class="num"><strong>@linea.RecibidoEnEsteIngreso</strong></td>
+                        <td class="num">@linea.AcumuladoAlMomento</td>
+                        <td class="num">@linea.Pendiente</td>
+                    </tr>
+                }
+                <tr>
+                    <td><strong>Total de piezas recibidas</strong></td>
+                    <td></td>
+                    <td class="num"><strong>@Model.lineas.Sum(l => l.RecibidoEnEsteIngreso)</strong></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="firmas">
+            <tr>
+                <td><div class="linea">Entregó</div></td>
+                <td><div class="linea">Recibió: @Model.recibio</div></td>
+            </tr>
+        </table>
+    }
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <script>
+        // Dibuja el QR (si la librería cargó) y luego abre el diálogo de impresión.
+        window.addEventListener("load", function () {
+            var cont = document.getElementById("qrVerificacion");
+            if (cont && typeof qrcode === "function") {
+                var qr = qrcode(0, "M");
+                qr.addData(cont.getAttribute("data-url"));
+                qr.make();
+                cont.innerHTML = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+            }
+            window.print();
+        });
+    </script>
+</body>
+</html>

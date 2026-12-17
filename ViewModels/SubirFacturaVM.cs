@@ -20,6 +20,9 @@ namespace AgricolaDH_GApp.ViewModels
         // true cuando la orden está Cerrada: el formulario de Ingresos se muestra solo de lectura.
         public bool soloLectura { get; set; }
 
+        // Ingresos vigentes de la orden, para reimprimir su comprobante desde el formulario de Ingresos.
+        public List<IngresoResumen> ingresosRegistrados { get; set; } = new List<IngresoResumen>();
+
         public SubirFacturaVM()
         {
             subirFacturaList = new List<OrdenDeCompraTable>();

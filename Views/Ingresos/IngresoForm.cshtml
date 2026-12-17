@@ -124,6 +124,44 @@
             }
         </div>
     </div>
+
+    @if (Model.ingresosRegistrados.Any())
+    {
+        <div class="card card-margin">
+            <div class="card-header">
+                <h3 class="card-title">Ingresos registrados</h3>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table text-nowrap">
+                    <thead>
+                        <tr>
+                            <th style="width:60px">Comprobante</th>
+                            <th>Ingreso</th>
+                            <th>Fecha</th>
+                            <th>Recibió</th>
+                            <th>Piezas</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ing in Model.ingresosRegistrados)
+                        {
+                            <tr>
+                                <td>
+                                    <a href="#" class="imprimirComprobanteIngreso" data-id-ingreso="@ing.IdIngreso" style="color: #2E2E2E" title="Imprimir comprobante">
+                                        <i class="nav-icon fas fa-print"></i>
+                                    </a>
+                                </td>
+                                <td>@ing.IdIngreso</td>
+                                <td>@ing.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@ing.Usuario</td>
+                                <td>@ing.Piezas</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
 </div>
 
 <script type="module">
@@ -184,11 +222,17 @@
     function showSuccess(msg, showCancelar) {
         $("#modal-success-msg").text(msg);
         $("#modal-cancelarIngreso").toggle(!!showCancelar);
+        $("#modal-imprimirComprobante").toggle(!!showCancelar);
         $("#modal-success").modal("show");
     }
 
     // Id del último ingreso confirmado en esta sesión (mientras no se salga del módulo).
     window.lastIngresoId = null;
+
+    function abrirComprobanteIngreso(idIngreso) {
+        if (!idIngreso) return;
+        window.open('@Url.Action("ImprimirIngreso", "Ingresos")' + '?idIngreso=' + idIngreso, '_blank');
+    }
 
     $(document).ready(function () {
 
@@ -228,6 +272,15 @@
                 error: function () { showWarning("Error al recargar la orden."); }
             });
         }
+
+        $(document).on("click", ".imprimirComprobanteIngreso", function (e) {
+            e.preventDefault();
+            abrirComprobanteIngreso($(this).data("id-ingreso"));
+        });
+
+        $("#modal-imprimirComprobante").click(function () {
+            abrirComprobanteIngreso(window.lastIngresoId);
+        });
 
         $("#volverAIndex").click(function () {
             window.lastIngresoId = null;
@@ -407,7 +460,12 @@
                 <button type="button" id="modal-cancelarIngreso" class="btn btn-outline-danger" style="display:none">
                     Cancelar este ingreso
                 </button>
-                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Aceptar</button>
+                <div>
+                    <button type="button" id="modal-imprimirComprobante" class="btn btn-outline-secondary" style="display:none">
+                        <i class="nav-icon fas fa-print"></i> Imprimir comprobante
+                    </button>
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Aceptar</button>
+                </div>
             </div>
         </div>
     </div>

@@ -1,5 +1,6 @@
 using AgricolaDH_GApp.DataAccess;
 using AgricolaDH_GApp.Models;
+using AgricolaDH_GApp.ViewModels;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgricolaDH_GApp.Services.Admin
@@ -75,6 +76,60 @@ namespace AgricolaDH_GApp.Services.Admin
             }
             catch { res = -1; }
             return res;
+        }
+
+        public List<IngresoDetalle> SelectDetalleIngreso(int idIngreso)
+        {
+            try { return context.IngresoDetalle.Where(d => d.IdIngreso == idIngreso).ToList(); }
+            catch { return new List<IngresoDetalle>(); }
+        }
+
+        // Ingresos vigentes (no cancelados) de una orden, del más reciente al más antiguo,
+        // con quién lo recibió y cuántas piezas entraron. Para reimprimir comprobantes.
+        public List<IngresoResumen> SelectIngresosByOrden(int idOrdenDeCompra)
+        {
+            try
+            {
+                return context.Ingresos
+                    .Where(i => i.IdOrdenDeCompra == idOrdenDeCompra && !i.Cancelado)
+                    .OrderByDescending(i => i.IdIngreso)
+                    .Select(i => new IngresoResumen
+                    {
+                        IdIngreso = i.IdIngreso,
+                        Fecha = i.Fecha,
+                        Usuario = context.Usuarios
+                            .Where(u => u.IdUsuario == i.IdUsuario)
+                            .Select(u => u.Nombre + " " + u.ApellidoPaterno)
+                            .FirstOrDefault() ?? "",
+                        Piezas = context.IngresoDetalle
+                            .Where(d => d.IdIngreso == i.IdIngreso)
+                            .Sum(d => (int?)d.CantidadRecibida) ?? 0
+                    })
+                    .ToList();
+            }
+            catch
+            {
+                return new List<IngresoResumen>();
+            }
+        }
+
+        // Acumulado recibido (no cancelado) por línea hasta un ingreso dado (inclusive),
+        // para que un comprobante reimpreso refleje lo que había en ese momento.
+        public Dictionary<int, int> SelectCantidadRecibidaAcumuladaHasta(int idOrdenDeCompra, int idIngresoTope)
+        {
+            try
+            {
+                return context.IngresoDetalle
+                    .Where(d => d.IdOrdenDeCompra == idOrdenDeCompra && d.IdIngreso <= idIngresoTope && context.Ingresos
+                        .Any(i => i.IdIngreso == d.IdIngreso && !i.Cancelado))
+                    .GroupBy(d => d.IdProductoOrdenar)
+                    .Select(g => new { IdProductoOrdenar = g.Key, Total = g.Sum(x => x.CantidadRecibida) })
+                    .ToDictionary(x => x.IdProductoOrdenar, x => x.Total);
+            }
+            catch
+            {
+                return new Dictionary<int, int>();
+            }
         }
 
         // Acumulado recibido (no cancelado) por línea de ProductoOrdenar, para una orden completa.
