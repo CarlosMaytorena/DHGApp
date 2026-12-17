@@ -14,6 +14,14 @@ namespace AgricolaDH_GApp.Models
         public decimal? Impuesto { get; set; }
         public int PorRecibir { get; set; }
         public bool? MonedaNacional { get; set; }
+
+        // Factura que agregó este renglón a la orden (producto que no venía en la requisición).
+        // Null = renglón original de la requisición o agregado desde Ingresos.
+        public int? IdFacturaOrigen { get; set; }
+
+        // Fecha de carga de esa factura, para el tooltip del icono (se llena en OrdenDeCompraService).
+        [NotMapped]
+        public DateTime? FechaFacturaOrigen { get; set; }
     }
 
     public class ProductoOrdenarSelected
@@ -52,6 +60,14 @@ namespace AgricolaDH_GApp.Models
         // se subió una). Null si el producto nunca se ha facturado.
         [NotMapped]
         public decimal? PrecioUnitarioFactura { get; set; }
+
+        // Fecha de carga de la factura que agregó este renglón a la orden; null si el renglón
+        // venía en la requisición. Se llena en OrdenDeCompraService (el SP no lo regresa).
+        [NotMapped]
+        public DateTime? FechaFacturaOrigen { get; set; }
+
+        [NotMapped]
+        public bool AgregadoPorFactura => FechaFacturaOrigen.HasValue;
 
     }
 

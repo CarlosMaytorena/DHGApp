@@ -78,17 +78,24 @@ namespace AgricolaDH_GApp.Controllers
                     IdUsuarioCarga = idUsuario
                 };
 
-                List<FacturaDetalle> detalles = facturaDetallePreview.Select(d => new FacturaDetalle()
+                try
                 {
-                    IdProductoOrdenar = d.EsExtra ? null : d.IdProductoOrdenar,
-                    DescripcionExtra = d.EsExtra ? d.Producto : null,
-                    CantidadFacturada = d.CantidadFacturada,
-                    PrecioUnitario = d.PrecioUnitario,
-                    PrecioTotal = d.PrecioTotal
-                }).ToList();
-
-                int idFactura = ordenDeCompraService.InsertFactura(factura, detalles);
-                res = idFactura > 0 ? 0 : -1;
+                    // Productos que no venían en la orden: se agregan como renglón nuevo y, si no
+                    // existían en el catálogo, se dan de alta (ver GuardarFacturaConAltas).
+                    ordenDeCompraService.GuardarFacturaConAltas(factura, facturaDetallePreview);
+                    res = 0;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    // Dato del alta inválido: no se guardó nada; el usuario corrige y reintenta
+                    // sin perder la vista previa.
+                    return Json(new { res = -2, msg = ex.Message });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error guardando factura de la orden {IdOrdenDeCompra}", IdOrdenDeCompra);
+                    res = -1;
+                }
             }
 
             SubirFacturaVM model = CargarDetalleOrden(IdOrdenDeCompra);
@@ -128,6 +135,7 @@ namespace AgricolaDH_GApp.Controllers
                 model.monedaNacionalPreview = moneda == "MXN";
 
                 List<FacturaDetalleVM> preview = new List<FacturaDetalleVM>();
+                List<Producto> catalogo = context.Productos.ToList();
 
                 foreach (XmlElement item in doc.GetElementsByTagName("cfdi:Concepto"))
                 {
@@ -169,15 +177,49 @@ namespace AgricolaDH_GApp.Controllers
                     }
                     else
                     {
-                        preview.Add(new FacturaDetalleVM()
+                        // No está en la orden: buscarlo en todo el catálogo (misma regla de
+                        // coincidencia: clave del proveedor o nombre normalizado).
+                        Producto? enCatalogo = catalogo.FirstOrDefault(p =>
+                            (!string.IsNullOrEmpty(noIdentificacion) && int.TryParse(noIdentificacion, out int clave) && clave == p.ClaveProveedor) ||
+                            (!string.IsNullOrEmpty(descripcion) && descripcion == Regex.Replace(ReplaceDiacritics(p.NombreProducto ?? ""), @"[^a-zA-Z0-9]", "").ToLower()));
+
+                        if (enCatalogo != null)
                         {
-                            IdProductoOrdenar = null,
-                            Producto = descripcionOriginal,
-                            EsExtra = true,
-                            CantidadFacturada = Convert.ToInt32(cantidadFactura),
-                            PrecioUnitario = cantidadFactura != 0 ? importe / cantidadFactura : 0,
-                            PrecioTotal = importe
-                        });
+                            int cantidad = (!enCatalogo.CalculoAlterno || enCatalogo.Contenido == 0) ? Convert.ToInt32(cantidadFactura) : Convert.ToInt32(cantidadFactura / enCatalogo.Contenido);
+
+                            preview.Add(new FacturaDetalleVM()
+                            {
+                                Estado = FacturaDetalleVM.EstadoCatalogo,
+                                IdProducto = enCatalogo.IdProducto,
+                                Producto = enCatalogo.NombreDropdown,
+                                EsExtra = false,
+                                CantidadXml = cantidadFactura,
+                                CantidadFacturada = cantidad,
+                                PrecioUnitario = cantidad != 0 ? importe / cantidad : 0,
+                                PrecioTotal = importe
+                            });
+                        }
+                        else
+                        {
+                            // No existe en el catálogo: se ofrece darlo de alta con los datos de la factura.
+                            preview.Add(new FacturaDetalleVM()
+                            {
+                                Estado = FacturaDetalleVM.EstadoNuevo,
+                                IdProductoOrdenar = null,
+                                Producto = descripcionOriginal,
+                                EsExtra = false,
+                                CantidadXml = cantidadFactura,
+                                CantidadFacturada = Convert.ToInt32(cantidadFactura),
+                                PrecioUnitario = cantidadFactura != 0 ? importe / cantidadFactura : 0,
+                                PrecioTotal = importe,
+                                AgregarAlCatalogo = true,
+                                ClaveProveedor = int.TryParse(noIdentificacion, out _) ? noIdentificacion : null,
+                                ClaveDesdeFactura = int.TryParse(noIdentificacion, out _),
+                                NombreProducto = descripcionOriginal,
+                                UnidadDeVenta = item.GetAttribute("Unidad"),
+                                Contenido = 1
+                            });
+                        }
                     }
                 }
 

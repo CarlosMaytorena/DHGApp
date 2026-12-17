@@ -35,11 +35,11 @@
         </div>
 
         <!-- Dynamic Product Section -->
-        <div class="row card-row-spacer">
-            <label style="font-weight: normal; text-align: left; float: left; margin-right: 10px;">Productos</label>
+        <div class="row card-row-spacer" style="display: flex; align-items: center; flex-wrap: nowrap;">
+            <label style="font-weight: normal; text-align: left; margin: 0 10px 0 0; flex: 0 0 auto;">Productos</label>
             @if (!Model.soloLectura)
             {
-                <select id="catalogoProductoSelect" class="form-control input-focus" style="width: auto; display: inline-block; margin-right: 10px;">
+                <select id="catalogoProductoSelect" class="form-control input-focus" style="flex: 1 1 auto; width: auto; min-width: 0; margin-right: 10px;">
                     <option value="">Seleccionar producto...</option>
                     @foreach (var producto in Model.productoList)
                     {
@@ -74,6 +74,7 @@
                             @Html.HiddenFor(m => m.productosOrdenar[i].IdProductoOrdenar)
 
                             <div style="display:flex; align-items:center; gap:6px;">
+                                <partial name="_IconoAgregadoPorFactura" model="Model.productosOrdenar[i].FechaFacturaOrigen" />
                                 @Html.EditorFor(m => m.productosOrdenar[i].NombreDropdown,
                                     new { htmlAttributes = new { @class = "form-control input-focus subirFactura", @readonly = "true", @data_index = i } })
                                 @if (esQuitable)
