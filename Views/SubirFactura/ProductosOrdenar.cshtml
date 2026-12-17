@@ -25,7 +25,8 @@
 @for (int i = 0; i < Model.productosOrdenar.Count; i++)
 {
     <div class="row card-row-spacer">
-        <div class="col-md-6">
+        <div class="col-md-6" style="display: flex; align-items: center">
+            <partial name="_IconoAgregadoPorFactura" model="Model.productosOrdenar[i].FechaFacturaOrigen" />
             <input type="text" class="form-control input-focus" readonly value="@Model.productosOrdenar[i].NombreDropdown" />
         </div>
         <div class="col-md-3">
@@ -88,8 +89,9 @@ else
     <tbody>
         @foreach (var item in Model.resumenFacturacion.Where(r => !r.EsExtra))
         {
+            var fechaOrigen = Model.productosOrdenar.FirstOrDefault(p => p.IdProductoOrdenar == item.IdProductoOrdenar)?.FechaFacturaOrigen;
             <tr>
-                <td>@item.Producto</td>
+                <td><partial name="_IconoAgregadoPorFactura" model="fechaOrigen" />@item.Producto</td>
                 <td>@item.Cantidad</td>
                 <td>@item.CantidadFacturada</td>
                 <td>@item.CantidadIngresada</td>
@@ -172,11 +174,35 @@ else
                 @Html.HiddenFor(m => m.facturaDetallePreview[i].CantidadFacturada)
                 @Html.HiddenFor(m => m.facturaDetallePreview[i].PrecioUnitario)
                 @Html.HiddenFor(m => m.facturaDetallePreview[i].PrecioTotal)
+                @Html.HiddenFor(m => m.facturaDetallePreview[i].Estado)
+                @Html.HiddenFor(m => m.facturaDetallePreview[i].IdProducto)
+                @Html.HiddenFor(m => m.facturaDetallePreview[i].CantidadXml)
+                @{ var linea = Model.facturaDetallePreview[i]; }
                 <div class="col-md-5">
                     <input type="text" class="form-control input-focus" readonly
-                           value="@Model.facturaDetallePreview[i].Producto"
-                           style="@(Model.facturaDetallePreview[i].EsExtra ? "border-color: #e0a800" : "")" />
-                    @if (Model.facturaDetallePreview[i].EsExtra)
+                           value="@linea.Producto"
+                           style="@(linea.Estado != AgricolaDH_GApp.ViewModels.FacturaDetalleVM.EstadoOrden ? "border-color: #e0a800" : "")" />
+                    @if (linea.Estado == AgricolaDH_GApp.ViewModels.FacturaDetalleVM.EstadoCatalogo)
+                    {
+                        <small style="color: #b8860b">
+                            <i class="fas fa-file-invoice"></i>
+                            No estaba en la orden: se agregará como renglón nuevo con la cantidad de la factura
+                        </small>
+                    }
+                    else if (linea.Estado == AgricolaDH_GApp.ViewModels.FacturaDetalleVM.EstadoNuevo)
+                    {
+                        <small class="estado-nuevo" data-index="@i" style="color: #b8860b">
+                            <span class="estado-nuevo-alta">
+                                <i class="fas fa-plus-circle"></i>
+                                No existe en el catálogo: se dará de alta y se agregará a la orden
+                            </span>
+                            <span class="estado-nuevo-gasto" style="display:none">
+                                No existe en el catálogo: se guardará como gasto adicional (no se podrá ingresar)
+                            </span>
+                            · <a href="#" class="abrirAltaProductos">Revisar datos</a>
+                        </small>
+                    }
+                    else if (linea.EsExtra)
                     {
                         <small style="color: #b8860b">No estaba en la orden</small>
                     }
@@ -204,6 +230,117 @@ else
             </div>
         </div>
     }
+}
+
+@if (Model.facturaDetallePreview.Any(d => d.Estado == AgricolaDH_GApp.ViewModels.FacturaDetalleVM.EstadoNuevo))
+{
+    <div class="modal fade" id="modal-altaProductos" data-bs-backdrop="static">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title">Productos que no están en el catálogo</h4>
+                    <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body" style="text-align: left">
+                    <p>
+                        Estos conceptos de la factura no se encontraron en el catálogo de productos.
+                        Si los agregas, se darán de alta con estos datos y se agregarán a la orden como renglones nuevos
+                        con la cantidad de la factura, para poder recibirlos en Ingresos.
+                        Si no, se guardarán como gasto adicional.
+                    </p>
+                    <div id="altaProductosError" class="alert alert-danger" style="display:none"></div>
+
+                    @for (int i = 0; i < Model.facturaDetallePreview.Count; i++)
+                    {
+                        var linea = Model.facturaDetallePreview[i];
+                        if (linea.Estado != AgricolaDH_GApp.ViewModels.FacturaDetalleVM.EstadoNuevo) { continue; }
+
+                        <div class="card alta-producto" data-index="@i" style="padding: 12px; margin-bottom: 12px">
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px">
+                                <div>
+                                    <strong>@linea.Producto</strong><br />
+                                    <small>Factura: @linea.CantidadXml.ToString("0.##") @linea.UnidadDeVenta · @money(linea.PrecioTotal)</small>
+                                </div>
+                                <label style="font-weight: normal; margin: 0">
+                                    @Html.CheckBoxFor(m => m.facturaDetallePreview[i].AgregarAlCatalogo, new { @class = "alta-agregar" })
+                                    Agregar al catálogo
+                                </label>
+                            </div>
+
+                            <div class="alta-campos" style="margin-top: 10px">
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <label style="font-weight: normal">Clave del proveedor *</label>
+                                        @Html.HiddenFor(m => m.facturaDetallePreview[i].ClaveDesdeFactura)
+                                        @if (linea.ClaveDesdeFactura)
+                                        {
+                                            @Html.TextBoxFor(m => m.facturaDetallePreview[i].ClaveProveedor, new { @class = "form-control alta-req alta-numero", @readonly = "readonly" })
+                                        }
+                                        else
+                                        {
+                                            @Html.TextBoxFor(m => m.facturaDetallePreview[i].ClaveProveedor, new { @class = "form-control alta-req alta-numero", placeholder = "Solo números" })
+                                            <small style="color: #6c757d">La factura no trae una clave numérica; captúrala.</small>
+                                        }
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label style="font-weight: normal">Nombre del producto (como en factura) *</label>
+                                        @Html.TextBoxFor(m => m.facturaDetallePreview[i].NombreProducto, new { @class = "form-control alta-req", @readonly = "readonly" })
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label style="font-weight: normal">Unidad de venta</label>
+                                        @Html.TextBoxFor(m => m.facturaDetallePreview[i].UnidadDeVenta, new { @class = "form-control" })
+                                    </div>
+                                </div>
+                                <small style="color: #6c757d; display: block; margin-top: 4px">
+                                    <i class="fas fa-lock"></i>
+                                    Los campos bloqueados se toman de la factura; con ellos se reconoce el producto en futuras facturas.
+                                </small>
+                                <div class="row" style="margin-top: 6px">
+                                    <div class="col-md-3">
+                                        <label style="font-weight: normal">Nombre interno *</label>
+                                        @Html.TextBoxFor(m => m.facturaDetallePreview[i].NombreInterno, new { @class = "form-control alta-req" })
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label style="font-weight: normal">Compañía *</label>
+                                        @Html.TextBoxFor(m => m.facturaDetallePreview[i].Compania, new { @class = "form-control alta-req", placeholder = "Fabricante, p. ej. SYNGENTA" })
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label style="font-weight: normal">Unidad SKU *</label>
+                                        @Html.TextBoxFor(m => m.facturaDetallePreview[i].UnidadDeSKU, new { @class = "form-control alta-req", placeholder = "LTS, KG..." })
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label style="font-weight: normal">Contenido *</label>
+                                        @Html.TextBoxFor(m => m.facturaDetallePreview[i].Contenido, new { @class = "form-control alta-req alta-positivo", type = "number", step = "0.01", min = "0" })
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label style="font-weight: normal" title="La factura viene en unidades (litros, kilos) y se divide entre el contenido para obtener piezas">
+                                            Cálculo alterno
+                                        </label><br />
+                                        @Html.CheckBoxFor(m => m.facturaDetallePreview[i].CalculoAlterno)
+                                    </div>
+                                </div>
+                                <div class="row" style="margin-top: 6px">
+                                    <div class="col-md-4">
+                                        <label style="font-weight: normal">SKU interno</label>
+                                        @Html.TextBoxFor(m => m.facturaDetallePreview[i].SKUInterno, new { @class = "form-control" })
+                                    </div>
+                                    <div class="col-md-8">
+                                        <label style="font-weight: normal">Descripción (ingrediente activo)</label>
+                                        @Html.TextBoxFor(m => m.facturaDetallePreview[i].Descripcion, new { @class = "form-control" })
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" id="altaProductosContinuar" class="btn btn-primary">Continuar</button>
+                </div>
+            </div>
+        </div>
+    </div>
 }
 
 <div class="modal fade" id="modal-guardarFacturaConfirm">
@@ -260,7 +397,70 @@ else
             }
         })
 
+        // --- Alta de productos que no están en el catálogo ---
+        function actualizarAlta() {
+            $(".alta-producto").each(function () {
+                var agregar = $(this).find(".alta-agregar").is(":checked");
+                $(this).find(".alta-campos").toggle(agregar);
+                var idx = $(this).data("index");
+                var estado = $(".estado-nuevo[data-index='" + idx + "']");
+                estado.find(".estado-nuevo-alta").toggle(agregar);
+                estado.find(".estado-nuevo-gasto").toggle(!agregar);
+            });
+        }
+
+        function validarAlta() {
+            var errores = [];
+            $(".alta-producto").each(function () {
+                if (!$(this).find(".alta-agregar").is(":checked")) return;
+                var nombre = $(this).find("strong").first().text();
+                $(this).find(".alta-req").each(function () {
+                    var v = $.trim($(this).val());
+                    var invalido = v === "" ||
+                        ($(this).hasClass("alta-numero") && !/^[0-9]+$/.test(v)) ||
+                        ($(this).hasClass("alta-positivo") && !(parseFloat(v) > 0));
+                    $(this).toggleClass("is-invalid", invalido);
+                    if (invalido) errores.push(nombre);
+                });
+            });
+            return errores.filter(function (v, i) { return errores.indexOf(v) === i; });
+        }
+
+        $(document).off("change", ".alta-agregar").on("change", ".alta-agregar", actualizarAlta);
+        $(document).off("input", ".alta-req").on("input", ".alta-req", function () { $(this).removeClass("is-invalid"); });
+
+        $(document).off("click", ".abrirAltaProductos").on("click", ".abrirAltaProductos", function (e) {
+            e.preventDefault();
+            $("#modal-altaProductos").modal("show");
+        });
+
+        $("#altaProductosContinuar").click(function () {
+            var errores = validarAlta();
+            if (errores.length > 0) {
+                $("#altaProductosError").text("Completa los campos marcados (la clave del proveedor debe ser numérica y el contenido mayor a 0): " + errores.join(", ")).show();
+                return;
+            }
+            $("#altaProductosError").hide();
+            actualizarAlta();
+            $("#modal-altaProductos").modal("hide");
+        });
+
+        if ($("#modal-altaProductos").length) {
+            actualizarAlta();
+            $("#modal-altaProductos").modal("show");
+        }
+
+        // Tooltips de los iconos "agregado al subir factura"
+        if (window.bootstrap && bootstrap.Tooltip) {
+            $(".icono-agregado-factura").each(function () { new bootstrap.Tooltip(this); });
+        }
+
         $("#guardarFactura").click(function () {
+            if (validarAlta().length > 0) {
+                $("#modal-altaProductos").modal("show");
+                $("#altaProductosContinuar").click();
+                return;
+            }
             $("#modal-guardarFacturaConfirm").modal("show");
         });
 
@@ -275,6 +475,11 @@ else
                 url: '@Url.Action("GuardarFactura", "SubirFactura")',
                 data: dataform.serialize(),
                 success: function (data) {
+                    if (data.res == -2) {
+                        // Dato del alta inválido: no se guardó nada, se conserva la vista previa.
+                        alert(data.msg);
+                        return;
+                    }
                     $("#HtmlBody").html(data.url);
                     if (data.res != 0) {
                         alert("No se pudo guardar la factura");

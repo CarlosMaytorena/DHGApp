@@ -1,0 +1,12 @@
+@model DateTime?
+@*
+    Icono para un renglón de la orden que agregó la carga de una factura (no venía en la requisición).
+    Uso: <partial name="_IconoAgregadoPorFactura" model="producto.FechaFacturaOrigen" />
+*@
+@if (Model.HasValue)
+{
+    <i class="fas fa-file-invoice icono-agregado-factura"
+       style="color: #b8860b; margin-right: 6px; cursor: help"
+       data-bs-toggle="tooltip"
+       title="Este producto se agregó a la orden al subir la factura del @Model.Value.ToString("dd/MM/yyyy"); no venía en la requisición."></i>
+}

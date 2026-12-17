@@ -36,7 +36,9 @@
     <div class="row card-row-spacer">
         @Html.HiddenFor(m => m.productosOrdenar[i].IdProductoOrdenar)
         @Html.HiddenFor(m => m.productosOrdenar[i].IdOrdenDeCompra)
-        <div class="col-md-10">
+        @Html.HiddenFor(m => m.productosOrdenar[i].IdFacturaOrigen)
+        <div class="col-md-10" style="display: flex; align-items: center">
+            <partial name="_IconoAgregadoPorFactura" model="Model.productosOrdenar[i].FechaFacturaOrigen" />
             @if (soloLectura)
             {
                 @Html.DropDownListFor(m => m.productosOrdenar[i].IdProducto, new SelectList(Model.productoList, "IdProducto", "NombreDropdown"), " ", new { @class = "form-control input-focus requisicion", @disabled = "disabled" })

@@ -24,6 +24,7 @@
                 <div class="login-page-title">DH&G Agriculture</div>
 
                 <form asp-controller="Login" asp-action="Authenticate" method="post">
+                    <input type="hidden" name="ReturnUrl" value="@ViewBag.ReturnUrl" />
                     @* Display validation summary *@
                     <div class="text-danger">
                         @Html.ValidationSummary(true, "", new { @class = "text-danger" })

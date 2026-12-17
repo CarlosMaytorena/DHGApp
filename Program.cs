@@ -57,6 +57,7 @@ builder.Services.AddScoped<ReporteService>();
 
 
 builder.Services.AddSingleton<Email>();
+builder.Services.AddSingleton<ComprobanteFirmaService>();
 builder.Services.AddSession();
 builder.Services.AddAuthentication("CookieAuth")
     .AddCookie("CookieAuth", options =>

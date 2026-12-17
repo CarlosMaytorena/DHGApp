@@ -1,7 +1,7 @@
 @model AgricolaDH_GApp.ViewModels.SubirFacturaVM
 @{
-    // Valor actual de semanas (default 1)
-    var cw = (ViewBag.ClosedWeeks as int?) ?? 1;
+    // Valor actual de semanas (default 2, sobre fecha de aceptación)
+    var cw = (ViewBag.ClosedWeeks as int?) ?? 2;
 }
 
 <style>
@@ -16,8 +16,13 @@
 <div class="text-center">
 
     <div class="row top-row-spacer">
-        <div class="col-md-12">
+        <div class="col-md-9">
             <h4 class="page-title">Ingresos</h4>
+        </div>
+        <div class="col-md-3">
+            <a href="@Url.Action("VerificarComprobante", "Ingresos")" target="_blank" class="btn btn-block btn-secondary">
+                <i class="nav-icon fas fa-check-circle"></i> Verificar comprobante
+            </a>
         </div>
     </div>
 
