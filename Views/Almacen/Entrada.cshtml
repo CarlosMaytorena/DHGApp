@@ -93,7 +93,7 @@
             <div class="modal-agregar-body" style="margin: 15px">
                 <form id="passform">
                     @Html.AntiForgeryToken()
-                    <label for="confirmPassword">Contrase�a:</label>
+                    <label for="confirmPassword">Contraseña de <span class="nombre-solicitante"></span>:</label>
                     <input type="password" class="form-control" id="confirmPassword" name="Password" />
                 </form>
             </div>
@@ -115,7 +115,7 @@
                 </button>
             </div>
             <div class="modal-editar-body">
-                <p style="margin-left: 10px">Contrase�a incorrecta. Intenta de nuevo.</p>
+                <p id="warning-msg" style="margin-left: 10px">Contraseña incorrecta. Intenta de nuevo.</p>
             </div>
             <div class="modal-footer justify-content-between">
                 <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Aceptar</button>
@@ -142,19 +142,25 @@
         
         // Generar Entrada de Almacen
         function entradaAlmacen() {
-            var dataform = $("#dataform").serialize() + '&' + $("#lista").serialize();
-            //alert(dataform);
+            var dataform = $("#dataform").serialize() + '&' + $("#lista").serialize() + '&' + $("#passform").serialize();
             $.ajax({
                 type: "POST",
                 url: '@Url.Action("AltaAlmacen", "Almacen")',
                 headers: { "RequestVerificationToken": $('input[name="__RequestVerificationToken"]').val() },
                 contentType: "application/x-www-form-urlencoded; charset=UTF-8",
                 data: dataform,
-                success: function (data) { 
+                success: function (data) {
                     $("#modal-reauth").modal("hide");
                     $("#modal-success").modal("show");
                 },
-                error: function (xhr, status, error) { $("#modal-warning").modal("show"); },
+                error: function (xhr) {
+                    var resp = xhr.responseJSON || {};
+                    $("#modal-reauth").modal("hide");
+                    $("#warning-msg").text(resp.tipo === "password"
+                        ? "Contraseña del solicitante incorrecta. Intenta de nuevo."
+                        : (resp.message || "Hubo un error al registrar el movimiento."));
+                    $("#modal-warning-password").modal("show");
+                }
             });
         }
 
@@ -168,7 +174,9 @@
 
         // Validar campos antes de generar Entrada
         $(".fieldValidation").click(function () {
-            if (Validation()){
+            if (Validation()) {
+                $(".nombre-solicitante").text($("#almacen_IdSolicitante option:selected").text());
+                $("#confirmPassword").val("");
                 $("#modal-reauth").modal("show");
             }
         });
@@ -198,24 +206,9 @@
             } return validation;
         }
 
-        // Reautenticar usuario antes de generar Salida
+        // Confirmar con la contraseña del solicitante (se valida en el servidor junto con el movimiento)
         $(".reauth-user").click(function () {
-            var form = $("#passform").serialize();
-            //alert(form);
-            $.ajax({
-                type: "POST",
-                url: '@Url.Action("ReAuthenticate", "Almacen")',
-                headers: { "RequestVerificationToken": $('input[name="__RequestVerificationToken"]').val() },
-                contentType: "application/x-www-form-urlencoded; charset=UTF-8",
-                data: form,
-                success: function(data, textStatus, xhr) {
-                    $("#modal-reauth").modal("hide");
-                    entradaAlmacen(); 
-                },
-                error: function(xhr, status, error) {
-                    $("#modal-warning-password").modal("show");
-                }
-            });
+            entradaAlmacen();
         });
     });
 </script>

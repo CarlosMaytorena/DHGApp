@@ -74,62 +74,66 @@ namespace AgricolaDH_GApp.Services.Admin
         }
 
 
+        public const int EstatusAlmacen = 2;
+        public const int EstatusFuera = 3;
+
+        /// <summary>
+        /// Re-ingreso: regresa a Almacén seriales que hoy están Fuera. El estatus se lee de la
+        /// base (no del formulario) y se limpia la marca "en uso" para que Egresos ya no
+        /// pueda tomar un serial que volvió al almacén.
+        /// </summary>
         public void Entrada(AlmacenVM model)
         {
-            try
-            {
-                if (model.almacenLista.Any(x => x.Estatus.Equals("Almacen")))
-                {
-                    throw new Exception();
-                }
-                DateTime fecha = DateTime.Now;
-                foreach (Almacen a in model.almacenLista)
-                {
-                    Almacen dbRow = context.Almacen.Single(x => x.IdAlmacen.Equals(a.IdAlmacen));
-                    dbRow.IdEstatus = 2; //Almacen
-                    dbRow.IdAlmacenista = model.almacen.IdAlmacenista;
-                    dbRow.IdSolicitante = model.almacen.IdSolicitante;
-                    dbRow.RazonUso = model.almacen.RazonUso;
-                    dbRow.Movimiento = "Entrada";
-                    dbRow.Fecha = fecha;
-                    context.Almacen.Update(dbRow);
-                }
-                context.SaveChanges();
-            }
-            catch
-            {
-                throw;
-            }
+            AplicarMovimiento(model, EstatusFuera, EstatusAlmacen, "Entrada", uso: false);
         }
 
+        /// <summary>
+        /// Salida: solo seriales que hoy están en Almacén. Quedan Fuera y "en uso", listos
+        /// para Egresos.
+        /// </summary>
         public void Salida(AlmacenVM model)
         {
-            try
-            {
-                if (model.almacenLista.Any(x => !x.Estatus.Equals("Almacen")))
-                {
-                    throw new Exception();
-                }
-                DateTime fecha = DateTime.Now;
-                foreach (Almacen a in model.almacenLista)
-                {
-                    Almacen dbRow = context.Almacen.Single(x => x.IdAlmacen.Equals(a.IdAlmacen));
-                    dbRow.IdEstatus = 3; //Fuera
-                    dbRow.IdAlmacenista = model.almacen.IdAlmacenista;
-                    dbRow.IdSolicitante = model.almacen.IdSolicitante;
-                    dbRow.RazonUso = model.almacen.RazonUso;
-                    dbRow.Movimiento = "Salida";
-                    dbRow.Fecha = fecha;
-                    dbRow.Uso = true;
-                    context.Almacen.Update(dbRow);
-                }
-                context.SaveChanges();
-            }
-            catch
-            {
-                throw;
-            }
+            AplicarMovimiento(model, EstatusAlmacen, EstatusFuera, "Salida", uso: true);
         }
+
+        private void AplicarMovimiento(AlmacenVM model, int estatusRequerido, int estatusNuevo, string movimiento, bool uso)
+        {
+            var ids = (model.almacenLista ?? new List<Almacen>()).Select(a => a.IdAlmacen).Distinct().ToList();
+            if (ids.Count == 0)
+            {
+                throw new InvalidOperationException("No hay productos en la lista.");
+            }
+
+            var filas = context.Almacen.Where(a => ids.Contains(a.IdAlmacen)).ToList();
+            if (filas.Count != ids.Count)
+            {
+                throw new InvalidOperationException("Uno o más productos ya no existen en almacén.");
+            }
+
+            var invalidos = filas.Where(a => a.IdEstatus != estatusRequerido).Select(a => a.SerialNumber).ToList();
+            if (invalidos.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"No se puede registrar la {movimiento.ToLower()}: {invalidos.Count} producto(s) no están en el estatus correcto.");
+            }
+
+            DateTime fecha = DateTime.Now;
+            foreach (Almacen dbRow in filas)
+            {
+                dbRow.IdEstatus = estatusNuevo;
+                dbRow.IdAlmacenista = model.almacen.IdAlmacenista;
+                dbRow.IdSolicitante = model.almacen.IdSolicitante;
+                dbRow.RazonUso = model.almacen.RazonUso;
+                dbRow.Movimiento = movimiento;
+                dbRow.Fecha = fecha;
+                dbRow.Uso = uso;
+            }
+            context.SaveChanges();
+
+            // Los logs se arman con lo que hay en la base, no con lo que mandó el formulario.
+            model.almacenLista = filas;
+        }
+
         // Entrada de Ingreso a Almacen
         public int GuardarEnAlmacen(int idProducto, string serial, int? idIngreso = null)
         {
