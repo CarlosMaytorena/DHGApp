@@ -1,3 +1,5 @@
+@model List<AgricolaDH_GApp.ViewModels.DetalleSerialAlmacenVM>
+
 @functions {
     string ScrambleSerial(string s)
     {
@@ -13,7 +15,11 @@
     <thead>
         <tr>
             <th>Serial</th>
+            <th>Estatus</th>
             <th>Movimiento</th>
+            <th>Almacenista</th>
+            <th>Solicitante</th>
+            <th>Razón</th>
             <th>Fecha</th>
         </tr>
     </thead>
@@ -22,8 +28,12 @@
         {
             <tr>
                 <td>@ScrambleSerial(d.SerialNumber)</td>
+                <td>@d.Estatus</td>
                 <td>@d.Movimiento</td>
-                <td>@d.Fecha</td>
+                <td>@(string.IsNullOrWhiteSpace(d.Almacenista) ? "—" : d.Almacenista)</td>
+                <td>@(string.IsNullOrWhiteSpace(d.Solicitante) ? "—" : d.Solicitante)</td>
+                <td>@(string.IsNullOrWhiteSpace(d.RazonUso) ? "—" : d.RazonUso)</td>
+                <td>@d.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
             </tr>
         }
     </tbody>

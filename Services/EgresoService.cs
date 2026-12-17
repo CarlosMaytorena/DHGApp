@@ -54,6 +54,29 @@ namespace AgricolaDH_GApp.Services.Admin
             return egresosList;
         }
 
+        /// <summary>
+        /// La lista de seriales llega del navegador: antes de egresar se confirma en la base
+        /// que cada uno sigue Fuera, "en uso" y sin egreso previo.
+        /// </summary>
+        public bool SerialesDisponiblesParaEgreso(List<Almacen>? lista)
+        {
+            var seriales = (lista ?? new List<Almacen>())
+                .Select(a => a.SerialNumber)
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Distinct()
+                .ToList();
+            if (seriales.Count == 0)
+            {
+                return false;
+            }
+
+            int disponibles = context.Almacen.Count(a => seriales.Contains(a.SerialNumber)
+                && a.IdEstatus == AlmacenService.EstatusFuera && a.Uso);
+            bool yaEgresado = context.Egresos.Any(e => seriales.Contains(e.SerialNumber));
+
+            return disponibles == seriales.Count && !yaEgresado;
+        }
+
         public void Generar(EgresosVM model, int IdLogsEgresos)
         {
             List<Egreso>egresos = new List<Egreso>();

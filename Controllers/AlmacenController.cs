@@ -82,31 +82,51 @@ namespace AgricolaDH_GApp.Controllers
             return PartialView("~/Views/Almacen/Salida.cshtml", model);
         }
         [HttpPost]
-        public IActionResult AltaAlmacen(AlmacenVM model)
+        [ValidateAntiForgeryToken]
+        public IActionResult AltaAlmacen(AlmacenVM model, string? password)
         {
-            InicializarSesionUsuario(model);
-            try 
-            { 
-                almacenService.Entrada(model);
-                model.logsAlmacen = logsAlmacenService.InsertarLogsAlmacen(model);
-                logsAlmacenService.InsertarLogsAlmacenProductos(model);
-            }
-            catch { return BadRequest("Password incorrect."); }
-            return Ok("Re-authentication successful.");
+            return RegistrarMovimiento(model, password, almacenService.Entrada);
         }
 
         [HttpPost]
-        public IActionResult BajaAlmacen(AlmacenVM model)
+        [ValidateAntiForgeryToken]
+        public IActionResult BajaAlmacen(AlmacenVM model, string? password)
+        {
+            return RegistrarMovimiento(model, password, almacenService.Salida);
+        }
+
+        /// <summary>
+        /// Entrada y Salida exigen la contraseña de quien pide el movimiento (el solicitante),
+        /// validada aquí mismo antes de tocar el almacén.
+        /// </summary>
+        private IActionResult RegistrarMovimiento(AlmacenVM model, string? password, Action<AlmacenVM> aplicar)
         {
             InicializarSesionUsuario(model);
+
+            int idSolicitante = model.almacen.IdSolicitante ?? 0;
+            bool passwordValida = idSolicitante > 0 && !string.IsNullOrEmpty(password) &&
+                context.Usuarios.Any(u => u.IdUsuario == idSolicitante && u.Password == password);
+            if (!passwordValida)
+            {
+                return BadRequest(new { tipo = "password", message = "Contraseña del solicitante incorrecta." });
+            }
+
             try
-            { 
-                almacenService.Salida(model);
+            {
+                aplicar(model);
                 model.logsAlmacen = logsAlmacenService.InsertarLogsAlmacen(model);
                 logsAlmacenService.InsertarLogsAlmacenProductos(model);
             }
-            catch { return BadRequest("Password incorrect."); }
-            return Ok("Re-authentication successful.");
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { tipo = "error", message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al registrar movimiento de almacén");
+                return BadRequest(new { tipo = "error", message = "Hubo un error al registrar el movimiento." });
+            }
+            return Ok(new { message = "Movimiento generado." });
         }
 
         [HttpPost]
@@ -172,37 +192,28 @@ namespace AgricolaDH_GApp.Controllers
 
         public IActionResult GetDetallesProducto(int idProducto)
         {
-            var data = context.Almacen
-                .Where(x => x.IdProducto == idProducto)
-                .Select(x => new {
-                    x.SerialNumber,
-                    x.Movimiento,
-                    x.Estatus,
-                    x.Fecha
-                })
-                .ToList();
+            var data = (
+                from a in context.Almacen
+                where a.IdProducto == idProducto
+                join e in context.Estatus on a.IdEstatus equals e.IdEstatus into est
+                from e in est.DefaultIfEmpty()
+                join al in context.Usuarios on a.IdAlmacenista equals al.IdUsuario into alm
+                from al in alm.DefaultIfEmpty()
+                join so in context.Usuarios on a.IdSolicitante equals so.IdUsuario into sol
+                from so in sol.DefaultIfEmpty()
+                orderby a.Fecha descending
+                select new DetalleSerialAlmacenVM
+                {
+                    SerialNumber = a.SerialNumber,
+                    Estatus = e != null ? e.NombreEstatus : null,
+                    Movimiento = a.Movimiento,
+                    Almacenista = al != null ? al.Nombre + " " + al.ApellidoPaterno : null,
+                    Solicitante = so != null ? so.Nombre + " " + so.ApellidoPaterno : null,
+                    RazonUso = a.RazonUso,
+                    Fecha = a.Fecha
+                }).ToList();
 
             return PartialView("DetallesProducto", data);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult ReAuthenticate(string password)
-        {
-            // Get current logged-in username from claims
-            var username = User.Identity?.Name;
-
-            if (string.IsNullOrEmpty(username))
-                return Unauthorized("No active user session.");
-
-            // Validate password against DB
-            bool isValid = context.Usuarios
-                .Any(u => u.Username == username && u.Password == password);
-
-            if (!isValid)
-                return BadRequest("Password incorrect.");
-
-            return Ok("Re-authentication successful.");
         }
 
         public IActionResult Privacy()

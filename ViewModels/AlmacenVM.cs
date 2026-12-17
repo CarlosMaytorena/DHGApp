@@ -28,4 +28,16 @@ namespace AgricolaDH_GApp.ViewModels
             logsAlmacenProductos = new LogsAlmacenProductos();
         }        
     }
+
+    /// <summary>Renglón del detalle por serial en la pantalla principal de Almacén.</summary>
+    public class DetalleSerialAlmacenVM
+    {
+        public string? SerialNumber { get; set; }
+        public string? Estatus { get; set; }
+        public string? Movimiento { get; set; }
+        public string? Almacenista { get; set; }
+        public string? Solicitante { get; set; }
+        public string? RazonUso { get; set; }
+        public DateTime Fecha { get; set; }
+    }
 }

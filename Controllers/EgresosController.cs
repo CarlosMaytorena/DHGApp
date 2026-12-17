@@ -79,6 +79,11 @@ namespace AgricolaDH_GApp.Controllers
         [HttpPost]
         public async Task<IActionResult> GenerarEgreso(EgresosVM model)
         {
+            if (!egresoService.SerialesDisponiblesParaEgreso(model.almacenLista))
+            {
+                return BadRequest(new { message = "Uno o más productos ya no están disponibles para egreso (deben estar Fuera y en uso)." });
+            }
+
             using var transaction = await context.Database.BeginTransactionAsync();
             try
             {
@@ -162,13 +167,14 @@ namespace AgricolaDH_GApp.Controllers
             if (model.almacen == null)
                 return PartialView("~/Views/Egresos/ListaProductos.cshtml", model);
 
-            bool existeAlmacen = context.Almacen.Any(x => x.SerialNumber.Equals(model.almacen.SerialNumber));
             bool dupliLista = !model.almacenLista.Exists(x => x.SerialNumber.Equals(model.almacen.SerialNumber));
             bool existeEgreso = context.Egresos.Any(x => x.SerialNumber.Equals(model.almacen.SerialNumber));
 
-            Almacen row = context.Almacen.SingleOrDefault(x => x.SerialNumber == model.almacen.SerialNumber);
-            bool usado = context.Almacen.Any(x => x.SerialNumber == row.SerialNumber && x.Uso == true);
-            if (existeAlmacen && dupliLista && !existeEgreso && usado)
+            // Solo se egresa lo que salió de almacén: estatus Fuera y marcado "en uso".
+            // Un serial que volvió a Almacén con una Entrada ya no califica.
+            Almacen? row = context.Almacen.SingleOrDefault(x => x.SerialNumber == model.almacen.SerialNumber);
+            bool disponibleParaEgreso = row != null && row.IdEstatus == AlmacenService.EstatusFuera && row.Uso;
+            if (disponibleParaEgreso && dupliLista && !existeEgreso)
             {
                 Almacen a = context.Almacen.FirstOrDefault(x => x.SerialNumber.Equals(model.almacen.SerialNumber));
                 a.NombreProducto = context.Productos.FirstOrDefault(x => x.IdProducto.Equals(a.IdProducto)).NombreProducto;
