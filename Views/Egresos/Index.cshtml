@@ -1,7 +1,7 @@
 ﻿@model AgricolaDH_GApp.ViewModels.EgresosVM
 
 @functions {
-    string ScrambleSerial(string s)
+    string ScrambleSerial(string? s)
     {
         s = (s ?? "").Trim().ToUpper();
         if (s.Length < 2) return s;
@@ -25,61 +25,101 @@
         </div>
     </div>
 
+    <div class="card card-margin">
+        <div class="row card-row-spacer" style="align-items: flex-end; margin-bottom: 20px;">
+            <div class="col-md-3">
+                <label style="font-weight: normal; text-align: left; float: left">Desde</label>
+                <input type="date" id="egresosDesde" class="form-control input-focus" value="@Model.Desde.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-3">
+                <label style="font-weight: normal; text-align: left; float: left">Hasta</label>
+                <input type="date" id="egresosHasta" class="form-control input-focus" value="@Model.Hasta.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-2">
+                <button type="button" id="buscarEgresos" class="btn btn-block secondary-background-color" style="color: white">
+                    <i class="fas fa-search"></i> Buscar
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div class="row">
         <div class="col-12">
             <div class="card card-margin">
-                <div class="card-header">
-                    <h3 class="card-title"></h3>
-                    <div class="card-tools">
-                        <div class="input-group input-group-sm" style="width: 150px;">
-                            <input type="text" name="table_search" class="form-control float-right" placeholder="Search">
-                            <div class="input-group-append">
-                                <button type="submit" class="btn btn-default">
-                                    <i class="fas fa-search"></i>
-                                </button>
-                            </div>
-
-                        </div>
-                    </div>
-                </div>
                 <div class="card-body table-responsive p-0" style="height: 100%;">
-                    <table class="table table-head-fixed text-nowrap">
-                        <thead>
-                            <tr>
-                                <th></th>
-                                <th>Producto ID</th>
-                                <th>Producto</th>
-                                <th>Solicitante</th>
-                                <th>Evidencia Antes</th>
-                                <th>Evidencia Despues</th>
-                                <th>Fecha</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var egreso in Model.egresosLista)
-                            {
+                    @if (Model.folios.Count == 0)
+                    {
+                        <div class="alert alert-info text-center" style="margin: 15px;">
+                            No hay egresos entre el @Model.Desde.ToString("dd/MM/yyyy") y el @Model.Hasta.ToString("dd/MM/yyyy").
+                        </div>
+                    }
+                    else
+                    {
+                        <table class="table table-head-fixed text-nowrap">
+                            <thead>
                                 <tr>
-                                    <td>
-                                        <button href="#" id="@egreso.IdEgreso" class="btn btn-default button-plus buscar">
-                                            <i class="nav-icon fas fa-search"></i>
-                                        </button>
-                                    </td>
-                                <td title="@egreso.SerialNumber">
-                                    @ScrambleSerial(egreso.SerialNumber)
-                                </td>
-                                <td>@egreso.Producto</td>
-                                    <td>@egreso.Solicitante</td>
-                                    <td>@egreso.PathAntes</td>
-                                    <td>@egreso.PathDespues</td>
-                                    <td>@egreso.Fecha</td>
+                                    <th>Folio</th>
+                                    <th>Fecha</th>
+                                    <th>Solicitante</th>
+                                    <th class="text-right">Productos</th>
+                                    <th class="text-right">Piezas</th>
+                                    <th>Fotos</th>
+                                    <th>Comentarios</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach (var f in Model.folios)
+                                {
+                                    string collapseId = "egr-" + (f.IdLogsEgresos?.ToString() ?? "s" + f.lineas[0].IdEgreso);
+                                    <tr data-bs-toggle="collapse" data-bs-target="#@collapseId" style="cursor:pointer;" title="Ver etiquetas">
+                                        <td>@(f.Folio ?? "Sin folio")</td>
+                                        <td>@f.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                                        <td>@(f.Solicitante ?? "—")</td>
+                                        <td class="text-right">@f.Productos</td>
+                                        <td class="text-right">@f.Piezas</td>
+                                        <td>@(f.ConFotoAntes ? "Antes y después" : f.ConFotoDespues ? "Después" : "—")</td>
+                                        <td style="white-space: normal; max-width: 320px;">@(string.IsNullOrWhiteSpace(f.Comentarios) ? "—" : f.Comentarios)</td>
+                                    </tr>
+                                    <tr class="collapse bg-light" id="@collapseId">
+                                        <td colspan="7">
+                                            <table class="table table-sm mb-0">
+                                                <thead>
+                                                    <tr>
+                                                        <th style="width: 60px;"></th>
+                                                        <th>Etiqueta</th>
+                                                        <th>Producto</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var l in f.lineas)
+                                                    {
+                                                        <tr>
+                                                            <td>
+                                                                <button type="button" id="@l.IdEgreso" class="btn btn-default btn-sm buscar" title="Ver detalle y fotos">
+                                                                    <i class="nav-icon fas fa-search"></i>
+                                                                </button>
+                                                            </td>
+                                                            <td>@ScrambleSerial(l.SerialNumber)</td>
+                                                            <td>@l.Producto</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <th colspan="4">Total: @Model.folios.Count egreso(s)</th>
+                                    <th class="text-right">@Model.folios.Sum(f => f.Piezas)</th>
+                                    <th colspan="2"></th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    }
                 </div>
-                <!-- /.card-body -->
             </div>
-            <!-- /.card -->
         </div>
     </div>
 
@@ -119,9 +159,19 @@
             });
         });
 
+        $("#buscarEgresos").click(function () {
+            $.ajax({
+                type: "GET",
+                url: '@Url.Action("Index", "Egresos")',
+                data: { desde: $("#egresosDesde").val(), hasta: $("#egresosHasta").val() },
+                success: function (data) {
+                    $("#HtmlBody").html(data);
+                }
+            });
+        });
+
         $(".buscar").click(function () {
             var IdEgreso = JSON.stringify(parseInt($(this).attr("id")));
-            console.log(IdEgreso);
 
             $.ajax({
                 type: "POST",
@@ -129,32 +179,8 @@
                 contentType: "application/json; charset=utf-8",
                 data: IdEgreso,
                 success: function (data) {
-                    console.log(data);
                     $("#HtmlBody").html(data);
 
-                }
-            });
-        });
-
-        $(".input-group-text").click(function () {
-            alert("Button clicked!");
-            // Get the target input id from the data attribute
-            var targetInputId = $(this).data("target");
-            // Get the value of the corresponding input field
-            var filename = $(targetInputId).val();
-
-            $.ajax({
-                type: "POST",
-                url: '@Url.Action("DescargarArchivo", "Egresos")',
-                contentType: "application/json; charset=utf-8",
-                data: JSON.stringify(filename),
-                success: function (response) {
-                    if (response.res == 1){
-                        $("#modal-confirmacion").modal("show");
-                    }
-                    if (response.res == -1){
-                            $("#modal-warning").modal("show");
-                    }
                 }
             });
         });

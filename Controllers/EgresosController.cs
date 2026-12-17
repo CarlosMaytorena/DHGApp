@@ -95,9 +95,17 @@ namespace AgricolaDH_GApp.Controllers
         }
 
         [HttpGet]
-		public IActionResult Index()
+		public IActionResult Index(DateTime? desde, DateTime? hasta)
 		{
-			model.egresosLista = egresoService.SelectEgresos();
+            // Por defecto, los últimos 7 días (por la fecha en que se hizo el egreso).
+            model.Hasta = (hasta ?? DateTime.Today).Date;
+            model.Desde = (desde ?? model.Hasta.AddDays(-7)).Date;
+            if (model.Desde > model.Hasta)
+            {
+                (model.Desde, model.Hasta) = (model.Hasta, model.Desde);
+            }
+
+			model.folios = egresoService.SelectEgresosPorFolio(model.Desde, model.Hasta);
 			return PartialView("~/Views/Egresos/Index.cshtml", model);
 		}
 		[HttpGet]
