@@ -14,7 +14,12 @@ namespace AgricolaDH_GApp.ViewModels
         public List<Producto> productosList { get; set; }
         public List<Usuario> usuariosList { get; set; }
         public List<UsuarioDropdown> ingenieroList { get; set; }
+        // Solicitantes válidos de un egreso: Administradores y Almacén.
+        public List<UsuarioDropdown> solicitantesList { get; set; }
         public Producto producto { get; set; }
+        public string? folio { get; set; }
+        // Motivo por el que la última etiqueta escaneada no se agregó a la lista.
+        public string? avisoEscaneo { get; set; }
 
         public EgresosVM()
         {
@@ -23,6 +28,7 @@ namespace AgricolaDH_GApp.ViewModels
             productosList = new List<Producto>();
             usuariosList = new List<Usuario>();
             ingenieroList = new List<UsuarioDropdown>();
+            solicitantesList = new List<UsuarioDropdown>();
             almacenLista = new List<Almacen>();
             producto = new Producto();
 

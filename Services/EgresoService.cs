@@ -140,28 +140,17 @@ namespace AgricolaDH_GApp.Services.Admin
             return new Producto();
         }
 
-        public string UploadFile(EgresosVM model, string tipo)
+        public async Task<string> UploadFileAsync(EgresosVM model, string tipo)
         {
-            string filename;
-            IFormFile file = null;
-            try
+            IFormFile? file = tipo == "Antes" ? model.egreso.FileAntes : model.egreso.FileDespues;
+            if (file == null || file.Length == 0)
             {
-                Evidencia e = context.Evidencia.SingleOrDefault(x => x.IdEvidencia.Equals(model.egreso.IdEvidencia));
-
-                if (tipo.Equals("Antes"))
-                    file = model.egreso.FileAntes;
-                if (tipo.Equals("Despues"))
-                    file = model.egreso.FileDespues;
-
-                filename = $"{e.IdEvidencia}_{DateTime.UtcNow:yyyyMMdd_HHmmss}_{tipo}{Path.GetExtension(file.FileName)}";
-                _blobStorageService.UploadFileAsync(file, filename);
-                
-                return filename;
+                throw new InvalidOperationException($"Falta la foto de evidencia {tipo}.");
             }
-            catch
-            {
-                throw new Exception();
-            }
+
+            string filename = $"{model.egreso.IdEvidencia}_{DateTime.UtcNow:yyyyMMdd_HHmmss}_{tipo}{Path.GetExtension(file.FileName)}";
+            await _blobStorageService.UploadFileAsync(file, filename);
+            return filename;
         }
     }
  }

@@ -12,6 +12,8 @@ namespace AgricolaDH_GApp.ViewModels
         public List<UsuarioDropdown> ingenieroList { get; set; }
         public Producto producto { get; set; }
         public string sourceView { get; set; }
+        // Motivo por el que la última etiqueta escaneada no se agregó a la lista.
+        public string? avisoEscaneo { get; set; }
         public LogsAlmacen logsAlmacen { get; set; }
         public LogsAlmacenProductos logsAlmacenProductos { get; set; }
 

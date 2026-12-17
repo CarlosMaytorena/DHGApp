@@ -17,6 +17,10 @@
             <div class="col-md-12">
                 <label style="font-weight: normal; text-align: left; float: left">ID Producto</label>
                 @Html.EditorFor(m => m.almacen.SerialNumber, new { htmlAttributes = new { @class = "form-control input-focus escanear", @placeholder = "Escanea el producto aqui"} })
+                @if (!string.IsNullOrEmpty(Model.avisoEscaneo))
+                {
+                    <small class="text-danger aviso-escaneo" style="display:block; text-align:left; margin-top:4px;">@Model.avisoEscaneo</small>
+                }
             </div>
         </div>
         <div class="row card-row-spacer">
@@ -115,6 +119,7 @@
                 // If Enter is pressed, check if buffer is a scan
                 if (event.which === 13) {
                     event.preventDefault();
+                    var $campo = $(this);
                     if (inputBuffer.length >= minScanLength || isRolAdmin) {
                         var dataform = $("#lista");
                         $.ajax({
@@ -124,8 +129,15 @@
                             success: function (data) {
                                 $("#ListaDeProductos").html(data);
                                 $("input[name='almacen.SerialNumber']").val("").focus();
+                            },
+                            error: function () {
+                                $campo.val("").focus();
                             }
                         });
+                    } else {
+                        // Captura que no fue escaneo: se descarta para que no se
+                        // concatene con la siguiente lectura.
+                        $campo.val("");
                     }
                     inputBuffer = '';
                 } else {
