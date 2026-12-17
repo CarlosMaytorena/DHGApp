@@ -152,21 +152,46 @@ namespace AgricolaDH_GApp.Controllers
             {
                 InicializarSesionUsuario(model);
 
-                // Verificar si existe en el estado contrario Entrada o Salida segun el caso
-                bool validarSiProductoEnOtroEstado = !almacenService.ValidarEstadoProducto(model.almacen, model.sourceView);
-                // Duplicados en ListaProductos
-                bool duplicadosListaProductos = !model.almacenLista.Exists(x => x.SerialNumber.Equals(model.almacen.SerialNumber));
+                // Escáner: serial real. Admin tecleando: puede usar el texto impreso en la etiqueta.
+                string capturado = SerialEtiqueta.Normalizar(model.almacen?.SerialNumber);
+                string? serial = capturado == "" ? null
+                    : SerialEtiqueta.Resolver(context, capturado, model.almacen!.esAutorizado);
+                bool esSalida = model.sourceView == "Salida";
 
-                if (duplicadosListaProductos && validarSiProductoEnOtroEstado)
+                if (capturado == "")
                 {
-                    Almacen a = context.Almacen.FirstOrDefault(x => x.SerialNumber.Equals(model.almacen.SerialNumber));
-                    a.NombreProducto = context.Productos.FirstOrDefault(x => x.IdProducto.Equals(a.IdProducto)).NombreProducto;
-                    a.Descripcion = context.Productos.FirstOrDefault(x => x.IdProducto.Equals(a.IdProducto)).Descripcion;
-                    Estatus estatus = context.Estatus.Single(x => x.IdEstatus.Equals(a.IdEstatus));
-                    a.Estatus = estatus.NombreEstatus;
-
-                    model.almacenLista.Add(a);
+                    // Enter sin texto: no hay nada que agregar.
                 }
+                else if (serial == null)
+                {
+                    model.avisoEscaneo = $"No se encontró la etiqueta {capturado}.";
+                }
+                else if (model.almacenLista.Exists(x => x.SerialNumber == serial))
+                {
+                    model.avisoEscaneo = "Esa etiqueta ya está en la lista.";
+                }
+                else
+                {
+                    Almacen a = context.Almacen.First(x => x.SerialNumber == serial);
+                    int estatusRequerido = esSalida ? AlmacenService.EstatusAlmacen : AlmacenService.EstatusFuera;
+                    if (a.IdEstatus != estatusRequerido)
+                    {
+                        model.avisoEscaneo = esSalida
+                            ? "Esa etiqueta ya está fuera del almacén."
+                            : "Esa etiqueta ya está en el almacén.";
+                    }
+                    else
+                    {
+                        Producto? p = context.Productos.FirstOrDefault(x => x.IdProducto == a.IdProducto);
+                        a.NombreProducto = p?.NombreProducto;
+                        a.Descripcion = p?.Descripcion;
+                        a.Estatus = context.Estatus.Where(x => x.IdEstatus == a.IdEstatus).Select(x => x.NombreEstatus).FirstOrDefault();
+                        model.almacenLista.Add(a);
+                    }
+                }
+
+                if (model.almacen != null) model.almacen.SerialNumber = "";
+                ModelState.Clear();
 
                 return Ok(new
                 {

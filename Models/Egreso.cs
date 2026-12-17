@@ -26,7 +26,7 @@ namespace AgricolaDH_GApp.Models
         [NotMapped]
         public string? PathDespues { get; set; }
         [NotMapped]
-        public IFormFile FileAntes { get; set; }
+        public IFormFile? FileAntes { get; set; }
         [NotMapped]
         public IFormFile FileDespues { get; set; }
         [NotMapped]
@@ -35,6 +35,12 @@ namespace AgricolaDH_GApp.Models
         public string? Producto { get; set; }
         [NotMapped]
         public bool esAutorizado { get;set; }
+        /// <summary>Usuario que no es Admin: el solicitante es él mismo y no puede cambiarlo.</summary>
+        [NotMapped]
+        public bool solicitanteFijo { get; set; }
+        /// <summary>Comentario opcional del egreso; se guarda en LogsEgresos.</summary>
+        [NotMapped]
+        public string? Comentarios { get; set; }
 
     }
 }

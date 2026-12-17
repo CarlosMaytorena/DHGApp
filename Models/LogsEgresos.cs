@@ -17,6 +17,9 @@ namespace AgricolaDH_GApp.Models
 
         public string? Folio { get; set; }
         public int SecuenciaDia { get; set; }
+
+        /// <summary>Comentario opcional capturado al generar el egreso.</summary>
+        public string? Comentarios { get; set; }
     }
 
 }

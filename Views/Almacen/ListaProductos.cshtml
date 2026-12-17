@@ -18,6 +18,10 @@
             <div class="col-md-12">
                 <label style="font-weight: normal; text-align: left; float: left">ID Producto</label>
                 @Html.EditorFor(m => m.almacen.SerialNumber, new { htmlAttributes = new { @class = "form-control input-focus escanear", @placeholder = "Escanea el producto aqui"} })
+                @if (!string.IsNullOrEmpty(Model.avisoEscaneo))
+                {
+                    <small class="text-danger aviso-escaneo" style="display:block; text-align:left; margin-top:4px;">@Model.avisoEscaneo</small>
+                }
             </div>
         </div>
         <div class="row card-row-spacer">
@@ -84,11 +88,11 @@
 
 <script>
     $(document).ready(function () {
-        // --- Configuración global ---
+        // --- ConfiguraciÃ³n global ---
         let inputBuffer = '';
         let lastInputTime = Date.now();
         const scanThreshold = 50; // ms entre caracteres
-        const minScanLength = 5;  // longitud mínima para considerar escaneo
+        const minScanLength = 5;  // longitud mÃ­nima para considerar escaneo
 
         // Razor inyecta el valor y lo convertimos a boolean
         const isAdmin = "@Model.almacen.esAutorizado".toLowerCase() === "true";
@@ -118,7 +122,9 @@
                     $("#ListaDeProductos").html(data.html);
                     $("input[name='almacen.SerialNumber']").val("").focus();
                 },
-                error: function (xhr, status, error) { }
+                error: function (xhr, status, error) {
+                    $("input[name='almacen.SerialNumber']").val("").focus();
+                }
             });
         }
 
@@ -133,7 +139,7 @@
             resetBufferIfTimeout();
 
             if (isAdmin) {
-                // Admin puede escribir libremente, pero Enter dispara el envío
+                // Admin puede escribir libremente, pero Enter dispara el envÃ­o
                 if (event.which === 13) {
                     event.preventDefault();
                     enviarProducto();
@@ -152,6 +158,10 @@
                     event.preventDefault();
                     if (inputBuffer.length >= minScanLength) {
                         enviarProducto();
+                    } else {
+                        // Captura que no fue escaneo: se descarta para que no se
+                        // concatene con la siguiente lectura.
+                        $(event.target).val("");
                     }
                     inputBuffer = '';
                 } else {

@@ -24,25 +24,22 @@
             <div class="col-md-4">
                 @Html.HiddenFor(m => m.egreso.IdProducto)
                 <label style="font-weight: normal; text-align: left; float: left">Solicitante</label>
-                @if (Model.egreso.esAutorizado)
+                @if (Model.egreso.solicitanteFijo)
                 {
-                    var usuariosFiltrados = Model.usuariosList
-                    .Where(u => u.IdRol == 1 || u.IdRol == 5)
-                    .ToList();
-                    @Html.DropDownListFor(m => m.egreso.IdSolicitante, new SelectList(usuariosFiltrados, "IdUsuario", "NombreCompleto"), " ", new { @class = "form-control input-focus validar" })
+                    @* Solo el Admin elige: los demás quedan como solicitante (el servidor lo vuelve a fijar). *@
+                    @Html.HiddenFor(m => m.egreso.IdSolicitante)
+                    @Html.DropDownList("solicitanteVisible", new SelectList(Model.solicitantesList, "IdUsuario", "NombreCompleto", Model.egreso.IdSolicitante), new { @class = "form-control input-focus", @disabled = "disabled" })
                 }
-                else {
-                    var usuariosFiltrados = Model.usuariosList
-                    .Where(u => u.IdRol == 1 || u.IdRol == 5)
-                    .ToList();
-                    @Html.DropDownListFor(m => m.egreso.IdSolicitante, new SelectList(usuariosFiltrados, "IdUsuario", "NombreCompleto"), " ", new { @class = "form-control input-focus validar", @disabled = "disabled" })
+                else
+                {
+                    @Html.DropDownListFor(m => m.egreso.IdSolicitante, new SelectList(Model.solicitantesList, "IdUsuario", "NombreCompleto"), " ", new { @class = "form-control input-focus validar" })
                 }
             </div>
             <div class="col-md-4">
-                <label style="font-weight: normal; text-align: left; float: left">Evidencia Antes</label>
+                <label style="font-weight: normal; text-align: left; float: left">Evidencia Antes <small class="text-muted">(opcional)</small></label>
                 <div class="input-group">
                     <div class="custom-file">
-                        @Html.EditorFor(m => m.egreso.FileAntes, new { htmlAttributes = new { @class = "form-control custom-file-input", @type = "file", @accept = "image/*", @capture = "environment" } })
+                        @Html.EditorFor(m => m.egreso.FileAntes, new { htmlAttributes = new { @class = "form-control custom-file-input opcional", @type = "file", @accept = "image/*", @capture = "environment" } })
                         @Html.Label("", "", new { @class = "custom-file-label validarArchivo", @style = "text-align: left" })
                     </div>
                     <div class="input-group-append">
@@ -53,7 +50,7 @@
                 </div>
             </div>
             <div class="col-md-4">
-                <label style="font-weight: normal; text-align: left; float: left">Evidencia Despues</label>
+                <label style="font-weight: normal; text-align: left; float: left">Evidencia Después</label>
                 <div class="input-group">
                     <div class="custom-file">
                         @Html.EditorFor(m => m.egreso.FileDespues, new { htmlAttributes = new { @class = "form-control custom-file-input", @type = "file", @accept = "image/*", @capture = "environment" } })
@@ -67,7 +64,11 @@
                 </div>
             </div>
         </div>
-        <div class="row card-row-spacer">
+        <div class="row card-row-spacer" style="margin-bottom: 20px;">
+            <div class="col-md-12">
+                <label style="font-weight: normal; text-align: left; float: left">Comentarios <small class="text-muted">(opcional)</small></label>
+                @Html.TextAreaFor(m => m.egreso.Comentarios, 2, 0, new { @class = "form-control input-focus", maxlength = "500", placeholder = "Notas sobre el egreso" })
+            </div>
         </div>
     </div>
 </form>
@@ -160,6 +161,14 @@
                     $("#modal-success").modal("show");
                 },
                 error: function (xhr) {
+                    // Muestra el motivo que manda el servidor y restaura el texto genérico al cerrar.
+                    var $p = $("#modal-warning .modal-editar-body p");
+                    var original = $p.text();
+                    var msg = xhr.responseJSON && xhr.responseJSON.message;
+                    if (msg) {
+                        $p.text(msg);
+                        $("#modal-warning").one("hidden.bs.modal", function () { $p.text(original); });
+                    }
                     $("#modal-warning").modal("show");
                 }
             });
@@ -181,7 +190,7 @@
             });
 
             // Validar archivos (inputs tipo file con clase .custom-file-input)
-            $('.custom-file-input').each(function () {
+            $('.custom-file-input:not(.opcional)').each(function () {
                 const fileInput = $(this);
                 const label = fileInput.next(".custom-file-label");
                 fileInput.css("border-color", "");
