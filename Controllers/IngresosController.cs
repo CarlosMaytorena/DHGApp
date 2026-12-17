@@ -237,6 +237,11 @@ namespace AgricolaDH_GApp.Controllers
                 return Json(new { success = false, message = "Ya no se puede cancelar: se registraron otros movimientos después." });
             }
 
+            if (_ingresoService.TieneSerialesFueraDeAlmacen(idIngreso))
+            {
+                return Json(new { success = false, message = "Ya no se puede cancelar: una o más unidades de este ingreso ya salieron del almacén o se egresaron." });
+            }
+
             int res = _ingresoService.CancelarIngreso(idIngreso);
             return Json(new { success = res == 0 });
         }

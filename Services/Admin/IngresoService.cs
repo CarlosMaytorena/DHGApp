@@ -151,6 +151,30 @@ namespace AgricolaDH_GApp.Services.Admin
         }
 
         /// <summary>
+        /// True si alguna unidad de este ingreso ya no está quieta en Almacén: se le dio
+        /// Salida (estatus Fuera / en uso) o ya se egresó (su registro de Almacén se borró
+        /// y existe en Egresos). En ese caso el ingreso no se puede cancelar, porque se
+        /// borraría producto que físicamente ya salió.
+        /// </summary>
+        public bool TieneSerialesFueraDeAlmacen(int idIngreso)
+        {
+            const int estatusAlmacen = 2;
+
+            bool fueraDeAlmacen = context.Almacen
+                .Any(a => a.IdIngreso == idIngreso && (a.IdEstatus != estatusAlmacen || a.Uso));
+            if (fueraDeAlmacen)
+            {
+                return true;
+            }
+
+            var seriales = context.SerialMap
+                .Where(s => s.IdIngreso == idIngreso)
+                .Select(s => s.SerialKey);
+
+            return context.Egresos.Any(e => seriales.Contains(e.SerialNumber));
+        }
+
+        /// <summary>
         /// Revierte por completo un ingreso (seriales, almacén, folio de log y detalle),
         /// solo permitido para el ingreso más reciente no cancelado de la orden.
         /// </summary>
@@ -164,6 +188,12 @@ namespace AgricolaDH_GApp.Services.Admin
                     var ingreso = context.Ingresos.Find(idIngreso);
                     if (ingreso == null || ingreso.Cancelado)
                     {
+                        return -1;
+                    }
+
+                    if (TieneSerialesFueraDeAlmacen(idIngreso))
+                    {
+                        transaction.Rollback();
                         return -1;
                     }
 
