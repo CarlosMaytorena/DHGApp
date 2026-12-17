@@ -57,7 +57,12 @@ namespace AgricolaDH_GApp.Controllers
 
             // Listas comunes
             model.usuariosList = usuarioService.SelectUsuarios();
-            model.ingenieroList = usuarioService.SelectUsuariosByIdRol(RolEnumerators.Ingeniero);
+            // Solicitante de Entrada/Salida: solo Ingenieros y Administradores.
+            model.ingenieroList = usuarioService.SelectUsuariosByIdRol(RolEnumerators.Ingeniero)
+                .Concat(usuarioService.SelectUsuariosByIdRol(RolEnumerators.Administrador))
+                .GroupBy(u => u.IdUsuario).Select(g => g.First())
+                .OrderBy(u => u.NombreCompleto)
+                .ToList();
 
             // Datos del usuario en sesión
             model.almacen.IdAlmacenista = idUsuario ?? 0;
@@ -108,6 +113,13 @@ namespace AgricolaDH_GApp.Controllers
             InicializarSesionUsuario(model);
 
             int idSolicitante = model.almacen.IdSolicitante ?? 0;
+            bool solicitanteValido = context.Usuarios.Any(u => u.IdUsuario == idSolicitante &&
+                (u.IdRol == RolEnumerators.Ingeniero || u.IdRol == RolEnumerators.Administrador));
+            if (!solicitanteValido)
+            {
+                return BadRequest(new { tipo = "error", message = "El solicitante debe ser Ingeniero o Administrador." });
+            }
+
             bool passwordValida = idSolicitante > 0 && !string.IsNullOrEmpty(password) &&
                 context.Usuarios.Any(u => u.IdUsuario == idSolicitante && u.Password == password);
             if (!passwordValida)

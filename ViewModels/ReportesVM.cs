@@ -85,8 +85,20 @@ namespace AgricolaDH_GApp.ViewModels
         public string Solicitante { get; set; }
         public string? Folio { get; set; }
         public DateTime Fecha { get; set; }
+        public string Tipo { get; set; } = "";
+        public string? RazonUso { get; set; }
+        public int? IdIngreso { get; set; }
 
         public List<MovimientoProductoVM> Productos { get; set; } = new();
+        public List<MovimientoCantidadVM> Resumen { get; set; } = new();
+        public int Piezas => Productos.Count;
+    }
+
+    public class MovimientoCantidadVM
+    {
+        public string Nombre { get; set; } = "";
+        public int Cantidad { get; set; }
+        public List<string> Seriales { get; set; } = new();
     }
 
     public class ReporteMovimientosVM

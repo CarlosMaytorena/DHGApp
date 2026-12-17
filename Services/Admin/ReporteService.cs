@@ -113,14 +113,24 @@ namespace AgricolaDH_GApp.Services.Admin
             int? idSolicitante
         )
         {
+            // Left joins: las altas desde Ingresos no siempre traen solicitante.
             var query =
                 from lap in context.LogsAlmacenProductos
                 join la in context.LogsAlmacen
                     on lap.IdLogsAlmacen equals la.IdLogsAlmacen
                 join sol in context.Usuarios
-                    on la.IdSolicitante equals sol.IdUsuario
+                    on la.IdSolicitante equals sol.IdUsuario into solJoin
+                from sol in solJoin.DefaultIfEmpty()
                 join alm in context.Usuarios
-                    on la.IdAlmacenista equals alm.IdUsuario
+                    on la.IdAlmacenista equals alm.IdUsuario into almJoin
+                from alm in almJoin.DefaultIfEmpty()
+                // Altas desde Ingresos: el log no trae almacenista; se usa quien recibió el ingreso.
+                join ing in context.Ingresos
+                    on la.IdIngreso equals ing.IdIngreso into ingJoin
+                from ing in ingJoin.DefaultIfEmpty()
+                join rec in context.Usuarios
+                    on ing.IdUsuario equals rec.IdUsuario into recJoin
+                from rec in recJoin.DefaultIfEmpty()
                 join productos in context.Productos
                     on lap.IdProducto equals productos.IdProducto
                 select new
@@ -129,10 +139,13 @@ namespace AgricolaDH_GApp.Services.Admin
                     lap.SerialKey,
                     la.Fecha,
                     la.IdMovimiento,
-                    sol.IdUsuario,
-                    sol.IdArea,
-                    Solicitante = (sol.Nombre ?? "") + " " + (sol.ApellidoPaterno ?? ""),
-                    Almacenista = (alm.Nombre ?? "") + " " + (alm.ApellidoPaterno ?? ""),
+                    la.IdIngreso,
+                    la.RazonUso,
+                    IdUsuario = sol != null ? (int?)sol.IdUsuario : null,
+                    IdArea = sol != null ? (int?)sol.IdArea : null,
+                    Solicitante = sol != null ? (sol.Nombre ?? "") + " " + (sol.ApellidoPaterno ?? "") : null,
+                    Almacenista = alm != null ? (alm.Nombre ?? "") + " " + (alm.ApellidoPaterno ?? "")
+                        : rec != null ? (rec.Nombre ?? "") + " " + (rec.ApellidoPaterno ?? "") : null,
                     Nombre = productos.NombreInterno + " - " + productos.Contenido + " " + productos.UnidadDeSKU,
                     la.Folio
                 };
@@ -157,20 +170,38 @@ namespace AgricolaDH_GApp.Services.Admin
 
             var movimientos = data
                 .GroupBy(x => x.IdLogsAlmacen)
-                .Select(g => new MovimientoAlmacenVM
+                .Select(g =>
                 {
-                    IdLogsAlmacen = (int)g.Key,
-                    Fecha = g.First().Fecha,
-                    Solicitante = g.First().Solicitante,
-                    Almacenista = g.First().Almacenista,
-                    Folio = g.First().Folio,
-                    Productos = g.Select(p => new MovimientoProductoVM
+                    var f = g.First();
+                    return new MovimientoAlmacenVM
                     {
-                        SerialKey = p.SerialKey,
-                        Solicitante = p.Solicitante,
-                        Nombre = p.Nombre
-                    }).ToList()
+                        IdLogsAlmacen = (int)g.Key,
+                        Fecha = f.Fecha,
+                        Solicitante = f.Solicitante ?? "—",
+                        Almacenista = f.Almacenista ?? "—",
+                        Folio = f.Folio,
+                        IdIngreso = f.IdIngreso,
+                        RazonUso = f.RazonUso,
+                        Tipo = f.IdMovimiento == 3 ? "Salida" : f.IdIngreso != null ? "Ingreso" : "Entrada",
+                        Productos = g.Select(p => new MovimientoProductoVM
+                        {
+                            SerialKey = p.SerialKey,
+                            Solicitante = p.Solicitante ?? "",
+                            Nombre = p.Nombre
+                        }).ToList(),
+                        Resumen = g
+                            .GroupBy(p => p.Nombre)
+                            .Select(pg => new MovimientoCantidadVM
+                            {
+                                Nombre = pg.Key,
+                                Cantidad = pg.Count(),
+                                Seriales = pg.Select(p => p.SerialKey ?? "").OrderBy(x => x).ToList()
+                            })
+                            .OrderBy(r => r.Nombre)
+                            .ToList()
+                    };
                 })
+                .OrderByDescending(m => m.Fecha)
                 .ToList();
 
             return new ReporteMovimientosVM
