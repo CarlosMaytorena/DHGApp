@@ -1,0 +1,110 @@
+@model AgricolaDH_GApp.ViewModels.ComprobantesAlmacenVM
+
+<div class="text-center">
+    <div class="row top-row-spacer">
+        <div class="col-md-8">
+            <h4 class="page-title" style="text-align: left">Comprobantes de Almacén</h4>
+        </div>
+        <div class="col-md-2">
+            <a href="@Url.Action("VerificarComprobante", "Almacen")" target="_blank" class="btn btn-block btn-secondary">
+                <i class="fas fa-check-circle"></i> Verificar comprobante
+            </a>
+        </div>
+        <div class="col-md-2">
+            <button id="regresarAlmacen" class="btn btn-block btn-secondary">Regresar</button>
+        </div>
+    </div>
+
+    <div class="card card-margin">
+        <div class="row card-row-spacer" style="text-align: left">
+            <div class="col-md-3">
+                <label style="font-weight: normal">Desde</label>
+                <input type="date" id="filtroDesde" class="form-control" value="@Model.Desde.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-3">
+                <label style="font-weight: normal">Hasta</label>
+                <input type="date" id="filtroHasta" class="form-control" value="@Model.Hasta.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-3">
+                <label style="font-weight: normal">Tipo</label>
+                <select id="filtroTipo" class="form-control">
+                    @foreach (var t in new[] { "", "Entrada", "Salida", "Ingreso" })
+                    {
+                        <option value="@t" selected="@(Model.Tipo == t || (string.IsNullOrEmpty(Model.Tipo) && t == ""))">@(t == "" ? "Todos" : t)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label style="font-weight: normal">&nbsp;</label>
+                <button id="buscarComprobantes" class="btn btn-block secondary-background-color" style="color: white">
+                    <i class="fas fa-search"></i> Buscar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card card-margin">
+        <div class="card-body table-responsive p-0">
+            <table class="table table-head-fixed text-nowrap">
+                <thead>
+                    <tr>
+                        <th>PDF</th>
+                        <th>Folio</th>
+                        <th>Fecha</th>
+                        <th>Tipo</th>
+                        <th>Almacenista</th>
+                        <th>Solicitante</th>
+                        <th>Razón / Origen</th>
+                        <th>Productos</th>
+                        <th>Piezas</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.comprobantes.Count == 0)
+                    {
+                        <tr><td colspan="9">No hay movimientos en ese rango.</td></tr>
+                    }
+                    @foreach (var c in Model.comprobantes)
+                    {
+                        <tr>
+                            <td>
+                                <a href="@Url.Action("ImprimirComprobante", "Almacen", new { idLogsAlmacen = c.IdLogsAlmacen })"
+                                   target="_blank" title="Descargar / imprimir comprobante" style="color: #2E2E2E">
+                                    <i class="fas fa-file-pdf"></i>
+                                </a>
+                            </td>
+                            <td>@c.Folio</td>
+                            <td>@c.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@c.Tipo</td>
+                            <td>@(c.Almacenista ?? "—")</td>
+                            <td>@(c.Solicitante ?? "—")</td>
+                            <td>@(c.IdIngreso != null ? $"Ingreso #{c.IdIngreso}" : (string.IsNullOrWhiteSpace(c.RazonUso) ? "—" : c.RazonUso))</td>
+                            <td>@c.Productos</td>
+                            <td>@c.Piezas</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        $("#buscarComprobantes").click(function () {
+            $.get('@Url.Action("Comprobantes", "Almacen")', {
+                desde: $("#filtroDesde").val(),
+                hasta: $("#filtroHasta").val(),
+                tipo: $("#filtroTipo").val()
+            }, function (data) {
+                $("#HtmlBody").html(data);
+            });
+        });
+
+        $("#regresarAlmacen").click(function () {
+            $.get('@Url.Action("Index", "Almacen")', function (data) {
+                $("#HtmlBody").html(data);
+            });
+        });
+    });
+</script>

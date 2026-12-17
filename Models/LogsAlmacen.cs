@@ -16,5 +16,6 @@ namespace AgricolaDH_GApp.Models
         public int SecuenciaDia { get; set; }
         public string? Folio { get; set; }
         public int? IdIngreso { get; set; }
+        public string? RazonUso { get; set; }
     }
 }
