@@ -93,6 +93,11 @@ namespace AgricolaDH_GApp.Services
                 from al in alm.DefaultIfEmpty()
                 join so in context.Usuarios on l.IdSolicitante equals so.IdUsuario into sol
                 from so in sol.DefaultIfEmpty()
+                // Altas desde Ingresos: el log no trae almacenista; se usa quien recibió el ingreso.
+                join ing in context.Ingresos on l.IdIngreso equals ing.IdIngreso into ingJoin
+                from ing in ingJoin.DefaultIfEmpty()
+                join rec in context.Usuarios on ing.IdUsuario equals rec.IdUsuario into recJoin
+                from rec in recJoin.DefaultIfEmpty()
                 select new ComprobanteAlmacenResumen
                 {
                     IdLogsAlmacen = l.IdLogsAlmacen!.Value,
@@ -100,7 +105,8 @@ namespace AgricolaDH_GApp.Services
                     Fecha = l.Fecha,
                     Tipo = l.IdMovimiento == movimientoSalida ? "Salida" : (l.IdIngreso != null ? "Ingreso" : "Entrada"),
                     IdIngreso = l.IdIngreso,
-                    Almacenista = al != null ? al.Nombre + " " + al.ApellidoPaterno : null,
+                    Almacenista = al != null ? al.Nombre + " " + al.ApellidoPaterno
+                        : rec != null ? rec.Nombre + " " + rec.ApellidoPaterno : null,
                     Solicitante = so != null ? so.Nombre + " " + so.ApellidoPaterno : null,
                     RazonUso = l.RazonUso,
                     Piezas = context.LogsAlmacenProductos.Count(lp => lp.IdLogsAlmacen == l.IdLogsAlmacen),

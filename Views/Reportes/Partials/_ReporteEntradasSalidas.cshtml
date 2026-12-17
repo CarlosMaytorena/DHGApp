@@ -14,41 +14,53 @@
         <thead class="table-light">
             <tr>
                 <th>Folio</th>
+                <th>Tipo</th>
+                <th>Fecha</th>
                 <th>Solicitante</th>
                 <th>Almacenista</th>
-                <th>Fecha</th>
+                <th>Razón / Origen</th>
+                <th class="text-right">Productos</th>
+                <th class="text-right">Piezas</th>
             </tr>
         </thead>
         <tbody>
             @foreach (var mov in Model.Movimientos)
             {
                 var collapseId = $"mov-{mov.IdLogsAlmacen}";
+                string origen = mov.IdIngreso != null
+                    ? $"Ingreso #{mov.IdIngreso}"
+                    : (string.IsNullOrWhiteSpace(mov.RazonUso) ? "—" : mov.RazonUso);
 
                 <tr data-bs-toggle="collapse"
                     data-bs-target="#@collapseId"
                     style="cursor:pointer;">
                     <td>@mov.Folio</td>
+                    <td>@mov.Tipo</td>
+                    <td>@mov.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
                     <td>@mov.Solicitante</td>
                     <td>@mov.Almacenista</td>
-                    <td>@mov.Fecha.ToString("dd/MM/yyyy")</td>
+                    <td style="white-space: normal; max-width: 320px;">@origen</td>
+                    <td class="text-right">@mov.Resumen.Count</td>
+                    <td class="text-right">@mov.Piezas</td>
                 </tr>
 
                 <tr class="collapse bg-light" id="@collapseId">
-                    <td colspan="5">
+                    <td colspan="8">
                         <table class="table table-sm mb-0">
                             <thead>
                                 <tr>
-                                    <th>Serial</th>
                                     <th>Producto</th>
-
+                                    <th class="text-right">Cantidad</th>
+                                    <th>Etiquetas</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var p in mov.Productos)
+                                @foreach (var p in mov.Resumen)
                                 {
                                     <tr>
-                                        <td>@p.SerialKey</td>
                                         <td>@p.Nombre</td>
+                                        <td class="text-right">@p.Cantidad</td>
+                                        <td style="white-space: normal;">@string.Join(", ", p.Seriales)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -57,6 +69,13 @@
                 </tr>
             }
         </tbody>
+        <tfoot>
+            <tr>
+                <th colspan="6">Total: @Model.Movimientos.Count movimiento(s)</th>
+                <th></th>
+                <th class="text-right">@Model.Movimientos.Sum(m => m.Piezas)</th>
+            </tr>
+        </tfoot>
     </table>
 </div>
 
