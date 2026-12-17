@@ -51,6 +51,27 @@ namespace AgricolaDH_GApp.Services
             return codigo.Substring(0, 4) + "-" + codigo.Substring(4, 4);
         }
 
+        /// <summary>
+        /// Código de verificación de un movimiento de almacén (folio de LogsAlmacen), formato
+        /// XXXX-XXXX. Firma id, folio, fecha, tipo y las etiquetas del movimiento; si alguien
+        /// cambia cantidades o seriales en el papel, el código deja de coincidir. Null si no hay llave.
+        /// </summary>
+        public string? CodigoMovimientoAlmacen(int idLogsAlmacen, string? folio, DateTime fecha, string tipo, IEnumerable<string> seriales)
+        {
+            if (llave == null) return null;
+
+            var etiquetas = seriales
+                .Select(s => (s ?? "").Trim().ToUpperInvariant())
+                .Where(s => s != "")
+                .OrderBy(s => s, StringComparer.Ordinal);
+            string datos = $"ALM|{idLogsAlmacen}|{folio}|{fecha:yyyyMMddHHmmss}|{tipo}|{string.Join(";", etiquetas)}";
+
+            using var hmac = new HMACSHA256(llave);
+            byte[] hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(datos));
+            string codigo = Base32(hash, 8);
+            return codigo.Substring(0, 4) + "-" + codigo.Substring(4, 4);
+        }
+
         /// <summary>Compara un código capturado/escaneado contra el esperado (tiempo constante).</summary>
         public static bool CodigoCoincide(string? esperado, string? recibido)
         {

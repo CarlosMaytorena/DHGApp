@@ -1,0 +1,219 @@
+@model AgricolaDH_GApp.ViewModels.ComprobanteAlmacenVM
+@{
+    Layout = null;
+    var e = Model.encabezado;
+    bool esSalida = e.Tipo == "Salida";
+}
+@functions {
+    // Mismo reordenamiento visual que se imprime en la etiqueta física.
+    string ScrambleSerial(string s)
+    {
+        s = (s ?? "").Trim().ToUpper();
+        if (s.Length < 2) return s;
+        int mid = s.Length / 2;
+        return s.Substring(mid) + s.Substring(0, mid);
+    }
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Comprobante de almacén @e.Folio</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 30px;
+        }
+        p {
+            margin: 10px 0;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 15px;
+        }
+        table.border td, table.border th {
+            border: 1px solid #999;
+            padding: 6px 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+        table.border td.num, table.border th.num {
+            text-align: right;
+        }
+        .seriales {
+            font-family: "Courier New", monospace;
+            font-size: 11px;
+            color: #333;
+        }
+        .tipo {
+            display: inline-block;
+            padding: 3px 10px;
+            border: 2px solid #333;
+            font-weight: bold;
+        }
+        .firmas {
+            margin-top: 70px;
+            width: 100%;
+        }
+        .firmas td {
+            width: 50%;
+            text-align: center;
+            padding: 0 30px;
+        }
+        .firmas .linea {
+            border-top: 1px solid #000;
+            padding-top: 6px;
+        }
+        .toolbar {
+            margin-bottom: 20px;
+        }
+        .encabezado {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 20px;
+        }
+        .verificacion {
+            text-align: center;
+            font-size: 11px;
+            border: 1px solid #999;
+            padding: 8px;
+            min-width: 150px;
+        }
+        .verificacion .codigo {
+            font-family: "Courier New", monospace;
+            font-size: 16px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            margin: 4px 0;
+        }
+        .verificacion svg {
+            width: 120px;
+            height: 120px;
+        }
+        .marca-agua {
+            position: fixed;
+            inset: -50%;
+            z-index: -1;
+            transform: rotate(-30deg);
+            color: rgba(0, 0, 0, 0.06);
+            font-size: 22px;
+            font-weight: bold;
+            line-height: 70px;
+            white-space: nowrap;
+            overflow: hidden;
+            pointer-events: none;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        @@media print {
+            .toolbar {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    @{
+        string textoMarca = $"DH&G · ALMACÉN · FOLIO {e.Folio} · {Model.codigoVerificacion ?? ""}     ";
+    }
+    <div class="marca-agua" aria-hidden="true">
+        @for (int fila = 0; fila < 40; fila++)
+        {
+            <div>@string.Concat(Enumerable.Repeat(textoMarca, 12))</div>
+        }
+    </div>
+
+    <div class="toolbar">
+        <button onclick="window.print()">Imprimir / Guardar PDF</button>
+    </div>
+
+    <div class="encabezado">
+        <div>
+            <p><strong>Comprobante de almacén · Folio @e.Folio</strong></p>
+            <p><span class="tipo">@e.Tipo.ToUpper()</span></p>
+            <p><strong>Fecha:</strong> @e.Fecha.ToString("dd/MM/yyyy HH:mm")</p>
+        </div>
+        @if (Model.codigoVerificacion != null)
+        {
+            <div class="verificacion">
+                <div id="qrVerificacion" data-url="@Model.urlVerificacion"></div>
+                <div>Código de verificación</div>
+                <div class="codigo">@Model.codigoVerificacion</div>
+                <div>Escanea o captura folio y código<br />en Almacén › Verificar comprobante</div>
+            </div>
+        }
+    </div>
+
+    <table class="border">
+        <tr>
+            <td><strong>Almacenista:</strong> @(e.Almacenista ?? "—")</td>
+            <td><strong>Solicitante:</strong> @(e.Solicitante ?? "—")</td>
+        </tr>
+        <tr>
+            @if (e.IdIngreso != null)
+            {
+                <td colspan="2"><strong>Origen:</strong> Ingreso #@e.IdIngreso</td>
+            }
+            else
+            {
+                <td colspan="2"><strong>Razón:</strong> @(string.IsNullOrWhiteSpace(e.RazonUso) ? "—" : e.RazonUso)</td>
+            }
+        </tr>
+    </table>
+
+    <table class="border">
+        <thead>
+            <tr>
+                <th>Producto</th>
+                <th class="num">Cantidad</th>
+                <th>Etiquetas</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var linea in Model.lineas)
+            {
+                <tr>
+                    <td>
+                        @linea.Producto
+                        @if (!string.IsNullOrWhiteSpace(linea.Descripcion))
+                        {
+                            <br /><small>@linea.Descripcion</small>
+                        }
+                    </td>
+                    <td class="num"><strong>@linea.Cantidad</strong></td>
+                    <td class="seriales">@string.Join(", ", linea.Seriales.Select(ScrambleSerial))</td>
+                </tr>
+            }
+            <tr>
+                <td><strong>Total de piezas</strong></td>
+                <td class="num"><strong>@Model.lineas.Sum(l => l.Cantidad)</strong></td>
+                <td></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <table class="firmas">
+        <tr>
+            <td><div class="linea">@(esSalida ? "Entregó" : "Recibió"): @(e.Almacenista ?? "")</div></td>
+            <td><div class="linea">@(esSalida ? "Recibió" : "Entregó"): @(e.Solicitante ?? "")</div></td>
+        </tr>
+    </table>
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <script>
+        // Dibuja el QR (si la librería cargó) y luego abre el diálogo de impresión.
+        window.addEventListener("load", function () {
+            var cont = document.getElementById("qrVerificacion");
+            if (cont && typeof qrcode === "function") {
+                var qr = qrcode(0, "M");
+                qr.addData(cont.getAttribute("data-url"));
+                qr.make();
+                cont.innerHTML = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+            }
+            window.print();
+        });
+    </script>
+</body>
+</html>

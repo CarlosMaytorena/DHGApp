@@ -4,6 +4,7 @@ using AgricolaDH_GApp.Services;
 using AgricolaDH_GApp.Services.Admin;
 using AgricolaDH_GApp.ViewModels;
 using Antlr.Runtime.Tree;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
@@ -26,6 +27,7 @@ namespace AgricolaDH_GApp.Controllers
         private UsuarioService usuarioService;
         private ProductoService productoService;
         private LogsAlmacenService logsAlmacenService;
+        private readonly ComprobanteFirmaService firmaService;
 
         public AlmacenController(
             ILogger<AlmacenController> logger,
@@ -34,7 +36,8 @@ namespace AgricolaDH_GApp.Controllers
             AlmacenService _almacenService,
             UsuarioService _usuarioService,
             ProductoService _productoService,
-            LogsAlmacenService _logsAlmacenService
+            LogsAlmacenService _logsAlmacenService,
+            ComprobanteFirmaService _firmaService
             )
 		{
 			_logger = logger;
@@ -44,6 +47,7 @@ namespace AgricolaDH_GApp.Controllers
             usuarioService = _usuarioService;
             productoService = _productoService;
             logsAlmacenService = _logsAlmacenService;
+            firmaService = _firmaService;
         }
 
         private void InicializarSesionUsuario(AlmacenVM model)
@@ -189,6 +193,99 @@ namespace AgricolaDH_GApp.Controllers
             }
         }
 
+
+        /// <summary>Pantalla de comprobantes: un renglón por folio (movimiento), filtrado por fecha.</summary>
+        [HttpGet]
+        public IActionResult Comprobantes(DateTime? desde, DateTime? hasta, string? tipo)
+        {
+            var vm = new ComprobantesAlmacenVM
+            {
+                Hasta = (hasta ?? DateTime.Today).Date,
+                Desde = (desde ?? DateTime.Today.AddDays(-7)).Date,
+                Tipo = tipo
+            };
+            if (vm.Desde > vm.Hasta)
+            {
+                (vm.Desde, vm.Hasta) = (vm.Hasta, vm.Desde);
+            }
+
+            vm.comprobantes = logsAlmacenService.SelectComprobantes(vm.Desde, vm.Hasta, tipo);
+            return PartialView("~/Views/Almacen/Comprobantes.cshtml", vm);
+        }
+
+        /// <summary>
+        /// Comprobante imprimible de un movimiento de almacén (mismo formato que el de Ingresos);
+        /// se descarga en PDF con "Guardar como PDF" del diálogo de impresión.
+        /// </summary>
+        [HttpGet]
+        [Authorize(AuthenticationSchemes = "CookieAuth")]
+        public IActionResult ImprimirComprobante(int idLogsAlmacen)
+        {
+            var vm = ArmarComprobante(logsAlmacenService.SelectComprobante(idLogsAlmacen));
+            if (vm == null)
+            {
+                return NotFound();
+            }
+
+            if (vm.codigoVerificacion != null)
+            {
+                vm.urlVerificacion = Url.Action("VerificarComprobante", "Almacen",
+                    new { folio = vm.encabezado.Folio, c = vm.codigoVerificacion }, Request.Scheme);
+            }
+            return View("~/Views/Almacen/ComprobantePrint.cshtml", vm);
+        }
+
+        /// <summary>
+        /// Verifica un comprobante de almacén impreso (desde el QR o capturando folio y código).
+        /// Solo para usuarios de DH&G con sesión iniciada.
+        /// </summary>
+        [HttpGet]
+        [Authorize(AuthenticationSchemes = "CookieAuth")]
+        public IActionResult VerificarComprobante(string? folio, string? c)
+        {
+            var vm = new VerificacionComprobanteAlmacenVM { folio = folio?.Trim(), codigo = c };
+
+            if (string.IsNullOrWhiteSpace(folio) || string.IsNullOrWhiteSpace(c))
+            {
+                return View("~/Views/Almacen/VerificarComprobante.cshtml", vm);
+            }
+
+            if (!firmaService.Disponible)
+            {
+                vm.resultado = "nodisponible";
+                return View("~/Views/Almacen/VerificarComprobante.cshtml", vm);
+            }
+
+            var comprobante = ArmarComprobante(logsAlmacenService.SelectComprobantePorFolio(vm.folio!));
+            if (comprobante == null)
+            {
+                vm.resultado = "noencontrado";
+            }
+            else if (ComprobanteFirmaService.CodigoCoincide(comprobante.codigoVerificacion, c))
+            {
+                vm.resultado = "valido";
+                vm.comprobante = comprobante;
+            }
+            else
+            {
+                vm.resultado = "invalido";
+            }
+
+            return View("~/Views/Almacen/VerificarComprobante.cshtml", vm);
+        }
+
+        private ComprobanteAlmacenVM? ArmarComprobante(ComprobanteAlmacenVM? vm)
+        {
+            if (vm == null)
+            {
+                return null;
+            }
+
+            var e = vm.encabezado;
+            vm.codigoVerificacion = firmaService.CodigoMovimientoAlmacen(
+                e.IdLogsAlmacen, e.Folio, e.Fecha, e.Tipo, vm.lineas.SelectMany(l => l.Seriales));
+            return vm;
+        }
 
         public IActionResult GetDetallesProducto(int idProducto)
         {

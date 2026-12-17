@@ -1,0 +1,167 @@
+@model AgricolaDH_GApp.ViewModels.VerificacionComprobanteAlmacenVM
+@{
+    Layout = null;
+    var c = Model.comprobante;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Verificar comprobante de almacén</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 20px;
+            max-width: 760px;
+        }
+        h2 {
+            margin-top: 0;
+        }
+        form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: flex-end;
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+        input {
+            padding: 8px;
+            font-size: 15px;
+        }
+        input.folio {
+            font-family: "Courier New", monospace;
+            width: 160px;
+        }
+        input.codigo {
+            font-family: "Courier New", monospace;
+            text-transform: uppercase;
+            width: 130px;
+        }
+        button {
+            padding: 9px 16px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+        .resultado {
+            padding: 14px 16px;
+            border-radius: 4px;
+            font-size: 17px;
+            font-weight: bold;
+            margin-bottom: 16px;
+        }
+        .valido { background: #d4edda; color: #155724; border: 1px solid #b7dfc1; }
+        .invalido { background: #f8d7da; color: #721c24; border: 1px solid #f1b0b7; }
+        .cancelado { background: #fff3cd; color: #856404; border: 1px solid #ffe08a; }
+        .resultado small {
+            display: block;
+            font-weight: normal;
+            font-size: 13px;
+            margin-top: 6px;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 10px;
+        }
+        td, th {
+            border: 1px solid #999;
+            padding: 6px 8px;
+            text-align: left;
+        }
+        td.num, th.num {
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <h2>Verificar comprobante de almacén</h2>
+
+    <form method="get" action="@Url.Action("VerificarComprobante", "Almacen")">
+        <div>
+            <label for="folio">Folio</label>
+            <input id="folio" name="folio" class="folio" value="@Model.folio" placeholder="AAAAMMDD-0000" required />
+        </div>
+        <div>
+            <label for="c">Código de verificación</label>
+            <input id="c" name="c" class="codigo" value="@Model.codigo" placeholder="XXXX-XXXX" required />
+        </div>
+        <button type="submit">Verificar</button>
+    </form>
+
+    @switch (Model.resultado)
+    {
+        case "valido":
+            <div class="resultado valido">
+                ✔ Comprobante auténtico
+                <small>Estos son los datos registrados en el sistema. Si el papel dice algo distinto, fue alterado.</small>
+            </div>
+            break;
+        case "invalido":
+            <div class="resultado invalido">
+                ✖ Código no válido
+                <small>El código no corresponde a ese folio. El comprobante pudo ser alterado, el código se capturó mal, o el movimiento se canceló y el folio se volvió a usar.</small>
+            </div>
+            break;
+        case "noencontrado":
+            <div class="resultado invalido">
+                ✖ No existe un movimiento de almacén con ese folio
+                <small>Puede ser un folio mal capturado o de un ingreso que se canceló.</small>
+            </div>
+            break;
+        case "nodisponible":
+            <div class="resultado cancelado">
+                ⚠ La verificación no está configurada en este servidor
+                <small>Falta la llave Comprobantes:LlaveFirma. Avisa al administrador del sistema.</small>
+            </div>
+            break;
+    }
+
+    @if (c != null && Model.resultado == "valido")
+    {
+        var e = c.encabezado;
+        <table>
+            <tr><th>Folio</th><td>@e.Folio</td></tr>
+            <tr><th>Tipo</th><td>@e.Tipo</td></tr>
+            <tr><th>Fecha</th><td>@e.Fecha.ToString("dd/MM/yyyy HH:mm")</td></tr>
+            <tr><th>Almacenista</th><td>@(e.Almacenista ?? "—")</td></tr>
+            <tr><th>Solicitante</th><td>@(e.Solicitante ?? "—")</td></tr>
+            @if (e.IdIngreso != null)
+            {
+                <tr><th>Origen</th><td>Ingreso #@e.IdIngreso</td></tr>
+            }
+            else
+            {
+                <tr><th>Razón</th><td>@(string.IsNullOrWhiteSpace(e.RazonUso) ? "—" : e.RazonUso)</td></tr>
+            }
+        </table>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th class="num">Cantidad</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in c.lineas)
+                {
+                    <tr>
+                        <td>@linea.Producto</td>
+                        <td class="num">@linea.Cantidad</td>
+                    </tr>
+                }
+                <tr>
+                    <td><strong>Total de piezas</strong></td>
+                    <td class="num"><strong>@c.lineas.Sum(l => l.Cantidad)</strong></td>
+                </tr>
+            </tbody>
+        </table>
+    }
+</body>
+</html>
