@@ -55,6 +55,64 @@ namespace AgricolaDH_GApp.Services.Admin
         }
 
         /// <summary>
+        /// Egresos entre dos fechas (por la fecha del egreso), agrupados por folio.
+        /// Los egresos anteriores a los folios (sin IdLogsEgresos) salen uno por renglón.
+        /// Una sola consulta en lugar de varias por renglón.
+        /// </summary>
+        public List<EgresoFolioVM> SelectEgresosPorFolio(DateTime desde, DateTime hasta)
+        {
+            DateTime inicio = desde.Date;
+            DateTime fin = hasta.Date.AddDays(1);
+
+            var filas = (
+                from e in context.Egresos
+                where e.Fecha >= inicio && e.Fecha < fin
+                join l in context.LogsEgresos on e.IdLogsEgresos equals (int?)l.IdLogsEgresos into lj
+                from l in lj.DefaultIfEmpty()
+                join p in context.Productos on e.IdProducto equals p.IdProducto into pj
+                from p in pj.DefaultIfEmpty()
+                join u in context.Usuarios on e.IdSolicitante equals u.IdUsuario into uj
+                from u in uj.DefaultIfEmpty()
+                join ev in context.Evidencia on e.IdEvidencia equals ev.IdEvidencia into evj
+                from ev in evj.DefaultIfEmpty()
+                select new
+                {
+                    e.IdEgreso,
+                    e.IdLogsEgresos,
+                    e.SerialNumber,
+                    e.Fecha,
+                    Folio = l != null ? l.Folio : null,
+                    Comentarios = l != null ? l.Comentarios : null,
+                    Producto = p != null ? p.NombreProducto : null,
+                    Solicitante = u != null ? (u.Nombre ?? "") + " " + (u.ApellidoPaterno ?? "") : null,
+                    PathAntes = ev != null ? ev.PathAntes : null,
+                    PathDespues = ev != null ? ev.PathDespues : null
+                }).AsNoTracking().ToList();
+
+            return filas
+                .GroupBy(f => f.IdLogsEgresos ?? -f.IdEgreso)
+                .Select(g =>
+                {
+                    var f = g.First();
+                    return new EgresoFolioVM
+                    {
+                        IdLogsEgresos = f.IdLogsEgresos,
+                        Folio = f.Folio,
+                        Fecha = g.Min(x => x.Fecha),
+                        Solicitante = f.Solicitante,
+                        Comentarios = f.Comentarios,
+                        ConFotoAntes = g.Any(x => !string.IsNullOrEmpty(x.PathAntes)),
+                        ConFotoDespues = g.Any(x => !string.IsNullOrEmpty(x.PathDespues)),
+                        lineas = g.OrderBy(x => x.Producto).ThenBy(x => x.SerialNumber)
+                            .Select(x => new EgresoLineaVM { IdEgreso = x.IdEgreso, SerialNumber = x.SerialNumber, Producto = x.Producto })
+                            .ToList()
+                    };
+                })
+                .OrderByDescending(x => x.Fecha)
+                .ToList();
+        }
+
+        /// <summary>
         /// La lista de seriales llega del navegador: antes de egresar se confirma en la base
         /// que cada uno sigue Fuera, "en uso" y sin egreso previo.
         /// </summary>

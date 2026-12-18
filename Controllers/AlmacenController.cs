@@ -187,6 +187,7 @@ namespace AgricolaDH_GApp.Controllers
                         a.Descripcion = p?.Descripcion;
                         a.Estatus = context.Estatus.Where(x => x.IdEstatus == a.IdEstatus).Select(x => x.NombreEstatus).FirstOrDefault();
                         model.almacenLista.Add(a);
+                    model.ultimoAgregado = true;
                     }
                 }
 

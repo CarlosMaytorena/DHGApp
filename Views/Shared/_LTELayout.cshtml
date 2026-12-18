@@ -206,6 +206,31 @@ scratch. This page gets rid of all links and provides the needed markup only.
  
     <script src="~/jquery-ui/jquery-ui.min.js"></script>
     <script src="~/Scripts/AdminLTE/plugins/datepicker/bootstrap-datepicker.js"></script>
+    <script>
+        // Sesión vencida (30 min sin actividad o reinicio del servidor): el servidor responde
+        // 401 a las pantallas que se cargan por AJAX/fetch. Se manda al login completo en lugar
+        // de dejar la pantalla a medias o pintar el login dentro de la página.
+        (function () {
+            var redirigiendo = false;
+            function irAlLogin() {
+                if (redirigiendo) return;
+                redirigiendo = true;
+                window.location.href = '@Url.Action("Index", "Login")?expirada=true';
+            }
+            $(document).ajaxError(function (e, xhr) {
+                if (xhr.status === 401) irAlLogin();
+            });
+            if (window.fetch) {
+                var fetchOriginal = window.fetch;
+                window.fetch = function () {
+                    return fetchOriginal.apply(this, arguments).then(function (r) {
+                        if (r.status === 401) irAlLogin();
+                        return r;
+                    });
+                };
+            }
+        })();
+    </script>
 
     <div class="modal fade" id="modal-warning">
         <div class="modal-dialog">
