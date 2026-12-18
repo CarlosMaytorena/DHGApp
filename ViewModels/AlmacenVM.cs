@@ -14,6 +14,8 @@ namespace AgricolaDH_GApp.ViewModels
         public string sourceView { get; set; }
         // Motivo por el que la última etiqueta escaneada no se agregó a la lista.
         public string? avisoEscaneo { get; set; }
+        // La última etiqueta escaneada se acaba de agregar: la vista la resalta.
+        public bool ultimoAgregado { get; set; }
         public LogsAlmacen logsAlmacen { get; set; }
         public LogsAlmacenProductos logsAlmacenProductos { get; set; }
 

@@ -11,6 +11,18 @@
     }
 }
 
+<style>
+    /* La etiqueta recién escaneada aparece arriba y se resalta unos segundos. */
+    @@keyframes resaltarEscaneo {
+        from { background-color: #c6efce; }
+        to { background-color: #e9ecef; }
+    }
+    .recien-agregado input.form-control {
+        animation: resaltarEscaneo 2.5s ease-out;
+        font-weight: bold;
+    }
+</style>
+
 <form id="lista">
     @Html.HiddenFor(m => m.sourceView)
     <div class="card card-margin">
@@ -32,7 +44,7 @@
         {
             <div class="card card-margin">
                 <div class="card-header">
-                    <h3 class="card-title">Lista de Productos</h3>
+                    <h3 class="card-title">Lista de Productos <span class="badge badge-secondary" title="Piezas escaneadas">@Model.almacenLista.Count</span></h3>
                     &nbsp;
                     &nbsp;
                     &nbsp;
@@ -53,9 +65,12 @@
                     </div>
                 </div>
 
-                @for (int i = 0; i < Model.almacenLista.Count; i++)
+                @* Lo último escaneado va arriba. Los índices no cambian, así que lo que se
+                   envía al servidor es igual; el botón "–" quita la de arriba (la última). *@
+                @for (int i = Model.almacenLista.Count - 1; i >= 0; i--)
                 {
-                    <div class="row card-row-spacer .producto-item">
+                    bool recien = Model.ultimoAgregado && i == Model.almacenLista.Count - 1;
+                    <div class="row card-row-spacer producto-item @(recien ? "recien-agregado" : "")">
                         @Html.HiddenFor(m => m.almacenLista[i].IdAlmacen)
                         @Html.HiddenFor(m => m.almacenLista[i].IdProducto)
                         @Html.HiddenFor(m => m.almacenLista[i].IdEstatus)

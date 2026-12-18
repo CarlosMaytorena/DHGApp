@@ -25,6 +25,8 @@ namespace AgricolaDH_GApp.ViewModels
         public List<EgresoFolioVM> folios { get; set; } = new();
         // Motivo por el que la última etiqueta escaneada no se agregó a la lista.
         public string? avisoEscaneo { get; set; }
+        // La última etiqueta escaneada se acaba de agregar: la vista la resalta.
+        public bool ultimoAgregado { get; set; }
 
         public EgresosVM()
         {
