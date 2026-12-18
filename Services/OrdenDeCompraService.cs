@@ -23,7 +23,7 @@ namespace AgricolaDH_GApp.Services.Admin
             try
             {
 
-                requisicionList = context.OrdenDeCompraTable.FromSqlRaw("exec SP_SelectRequisiciones").ToList();
+                requisicionList = context.OrdenDeCompraTable.FromSqlRaw("exec SP_SelectRequisiciones").AsNoTracking().ToList();
 
             }
             catch
@@ -44,7 +44,7 @@ namespace AgricolaDH_GApp.Services.Admin
                     new SqlParameter("@IdOrdenDeCompraStatus", IdOrdenDeCompraStatus),
                     new SqlParameter("@IdUsuario", IdUsuario),
                     new SqlParameter("@LimiteDeSemanas", LimiteDeSemanas)
-                    ).ToList();
+                    ).AsNoTracking().ToList();
 
             }
             catch
@@ -96,7 +96,7 @@ namespace AgricolaDH_GApp.Services.Admin
             {
 
                 ordenDeCompra = context.OrdenDeCompraTable.FromSqlRaw("exec SP_SelectOrdenDeCompraTableById @IdOrdenDeCompra",
-                    new SqlParameter("@IdOrdenDeCompra", IdOrdenDeCompra)).ToList().FirstOrDefault();
+                    new SqlParameter("@IdOrdenDeCompra", IdOrdenDeCompra)).AsNoTracking().ToList().FirstOrDefault();
 
             }
             catch
@@ -356,7 +356,7 @@ namespace AgricolaDH_GApp.Services.Admin
                 ordenDeCompraList = context.OrdenDeCompraTable.FromSqlRaw("exec SP_SelectOrdenDeCompraTableEnProceso @IdUsuario, @LimiteDeSemanas",
                     new SqlParameter("@IdUsuario", IdUsuario),
                     new SqlParameter("@LimiteDeSemanas", LimiteDeSemanas)
-                    ).ToList();
+                    ).AsNoTracking().ToList();
 
             }
             catch
