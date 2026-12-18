@@ -29,6 +29,10 @@
                     <div class="text-danger">
                         @Html.ValidationSummary(true, "", new { @class = "text-danger" })
                     </div>
+                    @if (ViewBag.SesionExpirada != null)
+                    {
+                        <div class="alert alert-warning" role="alert">@ViewBag.SesionExpirada</div>
+                    }
                     @if (TempData["LoginError"] != null)
                     {
                         <div class="alert alert-danger alert-dismissible fade show" role="alert">

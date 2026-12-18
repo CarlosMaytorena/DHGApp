@@ -45,9 +45,13 @@ namespace AgricolaDH_GApp.Controllers
 
         // Show the login form (GET)
         [HttpGet]
-        public IActionResult Index(string? ReturnUrl)
+        public IActionResult Index(string? ReturnUrl, bool expirada = false)
         {
             ViewBag.ReturnUrl = ReturnUrl;
+            if (expirada)
+            {
+                ViewBag.SesionExpirada = "Tu sesión se cerró por inactividad. Vuelve a iniciar sesión.";
+            }
             return View();
         }
 

@@ -1,4 +1,4 @@
-using AgricolaDH_GApp.Controllers;
+﻿using AgricolaDH_GApp.Controllers;
 using AgricolaDH_GApp.DataAccess;
 using AgricolaDH_GApp.Helper;
 using AgricolaDH_GApp.Models;
@@ -58,13 +58,20 @@ builder.Services.AddScoped<ReporteService>();
 
 builder.Services.AddSingleton<Email>();
 builder.Services.AddSingleton<ComprobanteFirmaService>();
-builder.Services.AddSession();
+// La sesión se cierra tras 30 minutos sin actividad: el login (cookie) y la sesión
+// (donde vive IdUsuario/IdRol) vencen al mismo tiempo y se renuevan con cada petición.
+var inactividad = TimeSpan.FromMinutes(30);
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = inactividad;
+});
 builder.Services.AddAuthentication("CookieAuth")
     .AddCookie("CookieAuth", options =>
     {
         options.LoginPath = "/Login/Index"; // Change if your login URL is different
         options.AccessDeniedPath = "/Login/Index"; // opcional, cuando no tiene permisos
-
+        options.ExpireTimeSpan = inactividad;
+        options.SlidingExpiration = true;
     });
 
 builder.Services.AddAuthorization();
@@ -85,6 +92,7 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();
 app.UseAuthentication();
+app.UseMiddleware<SesionActivaMiddleware>();
 app.UseAuthorization();
 
 app.MapControllerRoute(
