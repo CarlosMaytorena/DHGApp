@@ -157,7 +157,8 @@ namespace AgricolaDH_GApp.Controllers
                 {
                     serial = r.SerialKey,
                     producto = nombresPorPn.TryGetValue(r.PartNumber, out var nombre) ? nombre : "",
-                    fecha = r.CreatedAt.ToString("yyyy-MM-dd")
+                    // CreatedAt se guarda en UTC; se muestra en la hora del servidor, como el resto de las fechas.
+                    fecha = DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc).ToLocalTime().ToString("yyyy-MM-dd")
                 })
                 .OrderBy(r => r.serial)
                 .ToList();
